@@ -1,4 +1,10 @@
-# The Great Eggscape: working rules
+# The Great Egg Drop: working rules
+
+The game was The Great Eggscape until the user renamed it on 2026-11-28 ("let's go with the
+great egg drop"): it says what happens, and it is the school challenge of cushioning a falling
+egg. The repository, its Pages address (`/eggscape/`) and the storage key keep the old name
+until the user says to move them; no domain is registered yet (greateggdrop.com was free that
+day). The scored mode is still The Great Egg Run.
 
 A mobile-first physics game. The Egg King falls through the Queen's kitchen by himself, and the
 player's only move is to tap a place and have a straw bale thrown there. Prototype stage: fifteen

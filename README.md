@@ -1,4 +1,6 @@
-# The Great Eggscape
+# The Great Egg Drop
+
+(Called The Great Eggscape until November 2026; the repository and its address still are.)
 
 *The Queen wants an omelette. The Egg King wants his mother.*
 

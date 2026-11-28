@@ -253,7 +253,7 @@ export class Stage {
 
   constructor(host: HTMLElement) {
     this.canvas = document.createElement("canvas");
-    this.canvas.setAttribute("aria-label", "The Great Eggscape");
+    this.canvas.setAttribute("aria-label", "The Great Egg Drop");
     host.replaceChildren(this.canvas);
     this.app = new pc.Application(this.canvas, {
       mouse: new pc.Mouse(this.canvas),
