@@ -139,7 +139,7 @@ export const POUR_AFTER = 0.5;
 export const RUN_STOCK = 22;
 export const RUN_EGGS = 15;
 /** What the run scores: so much a room got through; and, for a house got to the bottom of, so much an egg not lost and a bale still on the cart. */
-export const RUN_POINTS = { room: 100, egg: 100, bale: 50 };
+export const RUN_POINTS = { room: 100, egg: 100, bale: 25 };
 /** How much a bale stuck in treacle leans, and how fast he wallows down one: it is as sticky on top as behind. */
 export const STUCK_TURN = Math.atan(0.36);
 export const STICKY = 0.5;

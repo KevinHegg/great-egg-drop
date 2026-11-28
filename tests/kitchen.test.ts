@@ -1849,8 +1849,8 @@ test("egg run: a room got through is a hundred; eggs and straw are counted only 
   assert.equal(runScore(7, 0, 0), 700);
   assert.equal(runScore(7, 5, 9), 700, "nothing is saved until he is home");
   assert.equal(runScore(15, 1, 0), 1600);
-  assert.equal(runScore(15, 15, 6), 3300);
-  // Every house got through beats every one that was not; and an egg is worth two bales.
+  assert.equal(runScore(15, 15, 6), 3150);
+  // Every house got through beats every one that was not; and an egg is worth four bales.
   assert.ok(runScore(15, 1, 0) > runScore(14, 15, 99));
-  assert.equal(RUN_POINTS.egg, 2 * RUN_POINTS.bale);
+  assert.equal(RUN_POINTS.egg, 4 * RUN_POINTS.bale);
 });

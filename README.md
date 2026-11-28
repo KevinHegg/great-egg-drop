@@ -210,7 +210,7 @@ Back there is **Give up** (two taps), which ends the run there and scores the ro
 through.
 
 - **Score.** A hundred for every room got through. At the bottom of the house, a hundred for
-  every egg left and fifty for every bale still on the cart. A house got through always beats
+  every egg left and twenty-five for every bale still on the cart. A house got through always beats
   one that was not. The game says so in three places: under the button on the front card, on
   the card for a lost egg (what the run is worth so far, and what the bottom adds), and line
   by line on the last card.
