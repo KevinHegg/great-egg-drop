@@ -59,10 +59,13 @@
       </section>
 
       <section id="map" class="card" hidden>
-        <p class="eyebrow">Fifteen rooms, one under another</p>
+        <p class="eyebrow" id="map-eyebrow">Fifteen rooms, one under another</p>
         <h2>The Queen's kitchen</h2>
         <div id="floors"></div>
-        <button type="button" class="second" id="map-back">Back</button>
+        <div id="map-ends">
+          <button type="button" id="map-back">Back</button>
+          <button type="button" id="map-quit" hidden>Give up</button>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

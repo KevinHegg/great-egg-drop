@@ -298,6 +298,13 @@ them in passing; they are kept as they were on purpose.
     biggest stack, so losing one for the top-up never pays (there is a test).
   - The run is saved at the top of each room (`saved.eggRun`); when he is let go it is saved
     as if that egg were already lost, so shutting the page is not a way to have it back.
+  - Asked for next: "when you click on the map, you should have an option to give up if
+    you've started the great egg run". So in a live run (`run && saved.eggRun`) the map shows
+    `#map-quit` beside Back; two taps (it asks "Sure?" for four seconds) call `giveUp()`,
+    which ends the run through `runOver()`, the one place every ending of a run is scored and
+    carded. A run given up scores its rooms and nothing else. My addition, not asked for: in
+    a live run the map's rooms are look-only (`#floors.looking`), because a tap on one used
+    to drop the run without a word.
   - Asked for next, and not built: a leaderboard, and five-character handles.
   - The user's two conditions when they said to build it: "The rooms need to be recognizable
     to players who have gone through them in normal mode. Too many new complications may

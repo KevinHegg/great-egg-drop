@@ -612,6 +612,25 @@ button {
   white-space: nowrap;
 }
 
+/* Under the map: Back, and beside it, while a Great Egg Run is under way, the way out of the run. */
+#map-ends {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+#map-ends button {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-size: 17px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+/* In a run the map is only looked at: its rooms start nothing. */
+#floors.looking button.floor {
+  pointer-events: none;
+}
+
 .card > button.second {
   width: 100%;
   min-height: 44px;

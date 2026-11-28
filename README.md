@@ -202,6 +202,10 @@ tried with less straw than the ordinary house gives. The run is over at the bott
 house or with the fifteenth egg, and is kept if the page is shut: an egg that had been let go
 counts as lost.
 
+While a run is under way the map is only for looking at: its rooms start nothing, and beside
+Back there is **Give up** (two taps), which ends the run there and scores the rooms it got
+through.
+
 - **Score.** A hundred for every room got through. At the bottom of the house, a hundred for
   every egg not lost and ten for every bale still on the cart: 3,000 and the straw at most.
   A house got through always beats one that was not.

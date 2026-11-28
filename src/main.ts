@@ -1174,6 +1174,47 @@ const points = (value: number): string => value.toLocaleString("en");
 const some = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
 /**
+ * The end of a Great Egg Run, however it ended: the score is worked out and kept, the run is no
+ * longer under way, and the card says so. Eggs and bales are only counted for a house got to the
+ * bottom of.
+ */
+function runOver(title: string, line: string, rooms: number, eggs: number, bales: number): void {
+  const done = rooms >= LEVELS.length;
+  const score = runScore(rooms, eggs, bales);
+  const before = saved.score;
+  saved.score = Math.max(saved.score, score);
+  saved.eggRun = null;
+  save();
+  $("result-stars").hidden = true;
+  $("result-eyebrow").textContent = "The Great Egg Run";
+  $("result-title").textContent = title;
+  $("result-line").textContent = line;
+  const best: [string, string] = [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)];
+  drawStats(
+    done
+      ? [[`${rooms} rooms`, points(rooms * RUN_POINTS.room)], [`${some(eggs, "egg")} saved`, points(eggs * RUN_POINTS.egg)], [`${some(bales, "bale")} saved`, points(bales * RUN_POINTS.bale)], ["Score", points(score)], best]
+      : [["Rooms got through", `${rooms} of ${LEVELS.length}`], ["Score", points(score)], best],
+  );
+  const again = $("again");
+  const other = $("other");
+  again.textContent = "Run again";
+  again.dataset.does = "one";
+  other.textContent = "Back to the front door";
+  other.dataset.does = "leave";
+  other.hidden = false;
+}
+
+/** The run that is under way is given up, from the map: it scores the rooms it got through, and that is the end of it. */
+function giveUp(): void {
+  if (!run || !saved.eggRun || !game) return;
+  const eggs = run.eggs;
+  run.eggs = 0;
+  resultShown = true;
+  runOver("Given up", `${room === 0 ? "Not a room got through" : `${some(room, "room")} got through`}, and ${some(eggs, "egg")} left in the basket.`, room, 0, 0);
+  show("result");
+}
+
+/**
  * The Great Egg Run's cards. There are three, and none on a roost: an egg lost with more to
  * come, which only says what went wrong and offers the next; the last egg lost; and the bottom
  * of the house, with the score.
@@ -1195,42 +1236,20 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
     again.textContent = "Next egg";
     again.dataset.does = "egg";
     other.hidden = true;
+  } else if (home) {
+    const eggs = standing.eggs;
+    const lost = RUN_EGGS - eggs;
+    runOver(
+      "The whole house",
+      lost === 0 ? "Fifteen rooms on the first egg. The Empress Hen has counted him three times." : `Fifteen rooms, and ${some(lost, "egg")} lost on the way down. The Empress Hen has the one that matters.`,
+      room + 1,
+      eggs,
+      current.carry.bales,
+    );
   } else {
-    const rooms = home ? room + 1 : room;
-    const eggs = home ? standing.eggs : 0;
-    const bales = home ? current.carry.bales : 0;
-    const score = runScore(rooms, eggs, bales);
-    const before = saved.score;
-    saved.score = Math.max(saved.score, score);
-    saved.eggRun = null;
-    standing.eggs = eggs;
-    $("result-eyebrow").textContent = "The Great Egg Run";
-    if (home) {
-      const lost = RUN_EGGS - eggs;
-      $("result-title").textContent = "The whole house";
-      $("result-line").textContent = lost === 0 ? "Fifteen rooms on the first egg. The Empress Hen has counted him three times." : `Fifteen rooms, and ${some(lost, "egg")} lost on the way down. The Empress Hen has the one that matters.`;
-      drawStats([
-        [`${rooms} rooms`, points(rooms * RUN_POINTS.room)],
-        [`${some(eggs, "egg")} saved`, points(eggs * RUN_POINTS.egg)],
-        [`${some(bales, "bale")} saved`, points(bales * RUN_POINTS.bale)],
-        ["Score", points(score)],
-        [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)],
-      ]);
-    } else {
-      const where = current.level.name.replace(/^The /, "the ");
-      $("result-title").textContent = "Out of eggs";
-      $("result-line").textContent = `${said.title}: that was the fifteenth, in ${where}. ${rooms === 0 ? "Not a room got through." : `${some(rooms, "room")} got through.`}`;
-      drawStats([
-        ["Rooms got through", `${rooms} of ${LEVELS.length}`],
-        ["Score", points(score)],
-        [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)],
-      ]);
-    }
-    again.textContent = "Run again";
-    again.dataset.does = "one";
-    other.textContent = "Back to the front door";
-    other.dataset.does = "leave";
-    other.hidden = false;
+    const where = current.level.name.replace(/^The /, "the ");
+    standing.eggs = 0;
+    runOver("Out of eggs", `${said.title}: that was the fifteenth, in ${where}. ${room === 0 ? "Not a room got through." : `${some(room, "room")} got through.`}`, room, 0, 0);
   }
   save();
   raise(current);
@@ -1458,11 +1477,16 @@ function drawMap(): void {
   svg.setAttribute("preserveAspectRatio", "none");
   const g = mark(svg, "g", { transform: "scale(1,-1)" });
   LEVELS.forEach((level, index) => drawRoom(g, level, index));
+  // While a Great Egg Run is under way the map is for looking at: it shows where he is, and
+  // starts nothing. The only way out of the run from here is to give it up.
+  const live = Boolean(run && saved.eggRun);
+  const reached = live ? Math.max(saved.reached, room) : saved.reached;
+  host.classList.toggle("looking", live);
   const rows = LEVELS.map((level, index) => {
     const row = document.createElement("button");
     row.type = "button";
     row.className = index === room ? "floor here" : "floor";
-    row.disabled = index > saved.reached;
+    row.disabled = index > reached;
     const name = document.createElement("b");
     name.textContent = level.name;
     const sub = document.createElement("span");
@@ -1470,10 +1494,11 @@ function drawMap(): void {
     const tally = document.createElement("i");
     tally.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
     const what = document.createElement("em");
-    what.textContent = index > saved.reached ? "Not reached yet" : (FEATURE[level.key] ?? "");
+    what.textContent = index > reached ? "Not reached yet" : (FEATURE[level.key] ?? "");
     sub.append(tally, what);
     row.append(name, sub);
     row.addEventListener("click", () => {
+      if (live) return;
       sound.unlock();
       closeMap();
       won.length = 0;
@@ -1489,6 +1514,13 @@ function drawMap(): void {
 function openMap(): void {
   sound.unlock();
   drawMap();
+  const live = run && saved.eggRun ? run : null;
+  $("map-eyebrow").textContent = live ? `The Great Egg Run · ${some(live.eggs, "egg")} · ${some(live.carry.bales, "bale")}` : "Fifteen rooms, one under another";
+  const quit = $("map-quit");
+  quit.hidden = !live;
+  quit.textContent = "Give up";
+  quit.classList.remove("primary");
+  quitArmed = 0;
   $("app").classList.add("mapping");
   $("map").hidden = false;
 }
@@ -1544,6 +1576,25 @@ $("other").addEventListener("click", () => act($("other").dataset.does));
 for (const button of Array.from(document.querySelectorAll("button.sound"))) button.addEventListener("click", toggleSound);
 for (const button of Array.from(document.querySelectorAll("button.map"))) button.addEventListener("click", openMap);
 $("map-back").addEventListener("click", closeMap);
+/** Giving a run up takes two taps: the first asks, and the asking lapses after a few seconds. */
+let quitArmed = 0;
+$("map-quit").addEventListener("click", () => {
+  const quit = $("map-quit");
+  if (performance.now() > quitArmed) {
+    quitArmed = performance.now() + 4000;
+    quit.textContent = "Sure?";
+    quit.classList.add("primary");
+    setTimeout(() => {
+      if (performance.now() < quitArmed) return;
+      quit.textContent = "Give up";
+      quit.classList.remove("primary");
+    }, 4100);
+    return;
+  }
+  quitArmed = 0;
+  closeMap();
+  giveUp();
+});
 window.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   const key = event.key.toLowerCase();
