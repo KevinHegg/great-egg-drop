@@ -2,9 +2,11 @@
 
 The game was The Great Eggscape until the user renamed it on 2026-11-28 ("let's go with the
 great egg drop"): it says what happens, and it is the school challenge of cushioning a falling
-egg. The repository, its Pages address (`/eggscape/`) and the storage key keep the old name
-until the user says to move them; no domain is registered yet (greateggdrop.com was free that
-day). The scored mode is still The Great Egg Run.
+egg. The repository was renamed `great-egg-drop` the same day, so the game is at
+`kevinhegg.github.io/great-egg-drop/` (the build takes its base path from the repository's
+name); the old `/eggscape/` address is gone, which the user accepted as the only player so
+far. The local folder, the package name and the storage key still say `eggscape`, the last so
+that saved games carry over. No domain is registered yet (greateggdrop.com was free that day). The scored mode is still The Great Egg Run.
 
 A mobile-first physics game. The Egg King falls through the Queen's kitchen by himself, and the
 player's only move is to tap a place and have a straw bale thrown there. Prototype stage: fifteen

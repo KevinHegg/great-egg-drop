@@ -1,6 +1,7 @@
 # The Great Egg Drop
 
-(Called The Great Eggscape until November 2026; the repository and its address still are.)
+(Called The Great Eggscape until November 2026. It is played at
+https://kevinhegg.github.io/great-egg-drop/.)
 
 *The Queen wants an omelette. The Egg King wants his mother.*
 

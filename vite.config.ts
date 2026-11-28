@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  // GitHub Pages would serve the project from /<repo>/.
-  base: process.env.GITHUB_ACTIONS ? "/eggscape/" : "/",
+  // GitHub Pages serves the project from /<repo>/, whatever the repository is called.
+  base: process.env.GITHUB_ACTIONS ? `/${(process.env.GITHUB_REPOSITORY ?? "/great-egg-drop").split("/")[1]}/` : "/",
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2600,
