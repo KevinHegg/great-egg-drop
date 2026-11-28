@@ -108,6 +108,17 @@ let potted: number[] = [];
 /** In the granary: the mice had a bale he had not yet got to; and the fan put him behind the floor. */
 let nibbled = false;
 let winnowed = false;
+/** In the breakfast room: how the toaster last popped; whether the fan has run; and that he ended on the wires. */
+let popped: "took" | "empty" | null = null;
+let fanned = false;
+let wired = false;
+/** In the gun room: the ball had him; he has been fired; a ball went through a bale; and the cannon went off at nothing. */
+let shot = false;
+let fired = false;
+let holed = false;
+let blank = false;
+/** In the stillroom: a bale was thrown at a tile the treacle had not got to. */
+let dry = false;
 /** He is being shown coming down from the roost above, and cannot be let go until he has landed. */
 let arriving = false;
 
@@ -127,6 +138,9 @@ const OPENING: Record<string, [string, string]> = {
 /** What is said while he sits ready, in a room where there is something to watch for before he goes. */
 const BRIEF: Record<string, [string, string]> = {
   granary: ["Learn the room: he knocks the light out.", " In the dark, mice eat a bale in five seconds"],
+  breakfast: ["Toast pops three seconds after it goes in.", " A bale on the fan's gold pan is 2½ seconds of wind"],
+  gunroom: ["A bale on the gold pan fires the cannon.", " Ball first: the crate has three more bales in it"],
+  stillroom: ["A bale sticks to a tile the treacle has run over.", " Build him a stair down the wall to the cupboard"],
   yard: ["Pots fall in three places, every four seconds.", " Let him go just after one hits the straw below him"],
 };
 
@@ -149,6 +163,9 @@ const FEATURE: Record<string, string> = {
   pastry: "Jellies and a pie",
   pantry: "Boxing gloves and a hen",
   granary: "A light switch, mice and a fan",
+  breakfast: "A toaster and a clockwork fan",
+  gunroom: "A cannon and a crate of bales",
+  stillroom: "A wall of treacle",
   yard: "A falling sky",
 };
 
@@ -201,8 +218,8 @@ function hint(key: string, text: string): void {
 
 function drawHud(current: Game): void {
   const bales = $("bales");
-  if (bales.children.length !== current.level.bales) {
-    bales.replaceChildren(...Array.from({ length: current.level.bales }, () => document.createElement("i")));
+  if (bales.children.length !== current.balesHad) {
+    bales.replaceChildren(...Array.from({ length: current.balesHad }, () => document.createElement("i")));
   }
   Array.from(bales.children).forEach((pip, index) => pip.classList.toggle("gone", index >= current.balesLeft));
   const shell = $("shell");
@@ -256,6 +273,14 @@ function fresh(index = room, arrive: { x: number; y: number; turn: number } | nu
   potted = [];
   nibbled = false;
   winnowed = false;
+  popped = null;
+  fanned = false;
+  wired = false;
+  shot = false;
+  fired = false;
+  holed = false;
+  blank = false;
+  dry = false;
   accumulator = 0;
   $("toast").replaceChildren();
   drawHud(game);
@@ -309,8 +334,51 @@ function narrate(event: GameEvent, current: Game): void {
       $("bales").classList.add("out");
       toast("No bales left", "bad");
       break;
-    case "bale":
+    case "bale": {
       sound.bale();
+      // Thrown at a tile the treacle has not got to yet, it does not stick.
+      const wall = current.treacles.find(({ def }) => event.x > def.x0 && event.x < def.x1 && event.y > def.y0 && event.y < def.y1);
+      if (wall && current.phase === "run" && event.y < wall.front && !current.bales.some((bale) => bale.id === event.id && bale.stuck)) {
+        dry = true;
+        toast("Dry tile: it will not stick", "bad");
+      }
+      break;
+    }
+    case "stuck":
+      sound.squelch();
+      break;
+    case "lever":
+      sound.click();
+      sound.clockwork();
+      toast("Toast is in: three seconds");
+      break;
+    case "pop":
+      popped = event.took ? "took" : "empty";
+      sound.twang();
+      sound.pop();
+      toast(event.took ? "Pop!" : "It popped without him", event.took ? "" : "bad");
+      break;
+    case "shot":
+      sound.cannon();
+      sound.boom(true);
+      if (event.what === "egg") fired = true;
+      if (event.what === "none") blank = true;
+      if (event.what === "ball" && current.phase === "broken") shot = true;
+      if (event.what === "none") toast("Fired at nothing", "bad");
+      break;
+    case "crate":
+      sound.splinter();
+      sound.straw();
+      toast(`${event.bales} more bales!`);
+      $("bales").classList.remove("out");
+      break;
+    case "holed":
+      holed = true;
+      sound.straw();
+      toast("The ball went through that bale", "bad");
+      break;
+    case "thud":
+      sound.clang();
       break;
     case "burst":
       sound.straw();
@@ -534,7 +602,12 @@ function narrate(event: GameEvent, current: Game): void {
     }
     case "fan":
       sound.fan(event.on);
-      if (!event.on && current.phase === "run") toast("That has stopped the fan");
+      if (event.wound) {
+        if (event.on) {
+          fanned = true;
+          sound.clockwork();
+        }
+      } else if (!event.on && current.phase === "run") toast("That has stopped the fan");
       break;
     case "snap":
       snapped = event.by;
@@ -569,11 +642,13 @@ function narrate(event: GameEvent, current: Game): void {
       sound.ratchet();
       break;
     case "broken":
+      if (current.balls.some((ball) => Math.hypot(ball.x - event.x, ball.y - event.y) < 1.4)) shot = true;
       sound.splat();
       break;
     case "fried":
       friedHung = current.level.pits.some((pit) => pit.hung && Math.abs(pit.x - event.x) < 0.1 && Math.abs(pit.pan - event.y) < 0.1);
-      winnowed = current.level.fans.length > 0 && event.x < current.level.left + 1.4;
+      winnowed = current.level.key === "granary" && event.x < current.level.left + 1.4;
+      wired = current.level.toasters.some((rack) => Math.abs(event.x - rack.x) < rack.w / 2 + 0.2 && event.y > rack.floor - 0.5);
       sound.fry();
       break;
     case "caught":
@@ -651,6 +726,38 @@ function coach(current: Game): void {
     if (fan && loft && egg.y > fan.y + fan.tall && egg.x < loft.x - 0.9 && !laid(mouth)) hint("mouth", "Now the fan: a bale in its mouth, under the lamp, before he drops");
     if (fan && egg.y < fan.y - 2 && egg.x < -1 && !laid(floor)) hint("floor", "Now the gap in the floor, ahead of him");
   }
+  // In the breakfast room: toast when he is well on his way to the toaster, wind when the toast is nearly done.
+  const rack = current.toasters[0];
+  if (rack) {
+    const def = rack.def;
+    const fan = current.fans[0];
+    const coming = current.incoming.some((bale) => Math.abs(bale.x - def.x) < def.w / 2);
+    if (rack.left < 0 && popped === null && !coming && egg.y > def.rim && egg.y < def.rim + 2.4 && egg.x > def.x + 1.2 && egg.x < def.x + 3) {
+      hint("toast", "Now: a bale in the toaster. It pops three seconds after it goes in");
+    }
+    if (rack.left > 0.5 && rack.left < 2 && fan && fan.choked && !current.incoming.some((bale) => fan.def.pan !== undefined && Math.abs(bale.x - fan.def.pan.x) < 0.8)) {
+      hint("wind", "Now the fan: a bale on its gold pan, so that it is blowing as he pops");
+    }
+    if (popped === "took" && egg.x < def.x - 1.4 && egg.y < def.floor) hint("tiles", "Over! Now a bale in the gap in the floor, ahead of him");
+  }
+  // In the gun room: the ball at once, then something to be fired into, then the match again.
+  const gun = current.cannons[0];
+  if (gun) {
+    const [, bracket] = current.level.sockets;
+    const padded = bracket?.seat !== undefined && [...current.bales, ...current.incoming].some((bale) => Math.abs(bale.x - bracket.x) < 0.6 && Math.abs(bale.y - bracket.seat!.y) < 0.6);
+    if (gun.ball && current.time > 0.3 && current.time < 3.5) hint("ball", "Now: a bale on the gold pan fires the ball, through the crate. Before he gets down there");
+    if (!gun.ball && current.balls.length === 0 && !padded && !fired) hint("butt", "Next he is the shot. A bale on the bracket on the far wall, for him to be fired into");
+    if (!gun.ball && gun.aboard && padded && current.idle > 0.4) hint("fire", "He is in the barrel. A bale on the gold pan, and off he goes");
+  }
+  // In the stillroom: the first stair as soon as the treacle is under the end of his shelf, and each next one a step along.
+  const wall = current.treacles[0];
+  if (wall) {
+    const def = wall.def;
+    const stairs = current.bales.filter((bale) => bale.stuck).length;
+    const thrown = current.incoming.length > 0;
+    if (stairs === 0 && !thrown && wall.front < def.y1 - 0.5 && egg.y > def.y1) hint("stair", "Now: a bale on the treacle, under the end of his shelf. It will stick there");
+    if (stairs > 0 && stairs < 3 && !thrown && egg.y > def.y0 + 1 && egg.x < def.x1) hint(`stair${stairs}`, "Next stair: one tile along and lower down, as soon as the treacle is there");
+  }
   // In the yard, each bale goes after its own pot: as soon as the next one there cannot come before he is past.
   if (current.level.key === "yard") {
     const [, gap, bed] = current.skies;
@@ -695,6 +802,14 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
             : "The see-saw wakes the cat, and she takes a couple of seconds to get up. A bale thrown down on her floor in that time and she has that, and not him.",
         };
       }
+      if (shot) {
+        return { eyebrow: "A great fall", title: "Shot", line: "He was in front of the cannon when the ball went. Fire the ball as soon as he is let go, while he is still on the top shelf: after that the barrel is empty, and it is his way across the room." };
+      }
+      if (fired) {
+        return holed
+          ? { eyebrow: "A great fall", title: "Humpty Dumpty", line: "Fired across the room and into the wall: the ball had been through his bale first. Put that bale on the bracket after the ball has gone by, not before." }
+          : { eyebrow: "A great fall", title: "Humpty Dumpty", line: "Fired across the room and into a bare wall. A bale on the bracket there, before the cannon is fired a second time." };
+      }
       if (snapped === "egg") {
         return { eyebrow: "A great fall", title: "Taken in", line: "That hen is painted wood, and her nest is an egg trap. A bale in it sets the trap off instead: then its bar lies across the nest, and is his bridge to the real roost." };
       }
@@ -723,7 +838,26 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
       }
       return { eyebrow: "A great fall", title: "Humpty Dumpty", line: overAt < 4 ? "A long drop, and nothing under him. Tap the floor where he will come down, and do it early: the bale takes a moment." : "That was harder than a shell can take. Straw and sacks are soft; wood, stone and iron are not." };
     case "fried":
-      if (current.level.fans.length > 0) {
+      if (current.level.toasters.length > 0 && wired) {
+        if (popped === "took") {
+          return fanned
+            ? { eyebrow: "The Queen's breakfast", title: "Toasted", line: "Up he went, and down again on to the wires: the wind was not blowing while he was in the air. The fan runs for two and a half seconds: start it when the toast is nearly done, not when it goes in." }
+            : { eyebrow: "The Queen's breakfast", title: "Toasted", line: "Up he went, and down again on to the wires. The fan can blow him over the dresser: a bale on its gold pan just before the toast pops." };
+        }
+        return popped === "empty"
+          ? { eyebrow: "The Queen's breakfast", title: "Toasted", line: "The toast popped before he was on it, and he came down on the wires. It pops three seconds after it goes in: throw it when he is half way down the shelf." }
+          : { eyebrow: "The Queen's breakfast", title: "Toasted", line: "Into the toaster, and on to the wires. A bale in the slot is toast: he lands on it, and three seconds after it went in it pops, and he goes up with it." };
+      }
+      if (current.level.treacles.length > 0) {
+        const stairs = current.bales.filter((bale) => bale.stuck).length;
+        if (stairs === 0) {
+          return dry
+            ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "That bale was thrown at a dry tile, and fell. Bales stick only where the treacle has run: wait for it to cover the tile, and then throw." }
+            : { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Off the shelf and into the long pan. Bales stick to the tiles the treacle has run over: one under the end of his shelf, and he lands on it." };
+        }
+        return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "The stair had a step missing. Each stuck bale leans down toward the cupboard and he rolls off its low end: the next goes one tile along and lower down, and the last is beside the cupboard." };
+      }
+      if (current.level.key === "granary") {
         if (winnowed) {
           return nibbled
             ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "The mice had the bale out of the fan's mouth before he dropped past it. They eat one in five seconds: throw it when he is nearly at the end of the loft." }
@@ -779,6 +913,13 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
         ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Through the gap and into the pan hung under it. Bridge the gap with a bale, and do it as soon as he is let go." }
         : { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Down the hole and into her pan. A bale dropped in the hole stops it: tap it before he gets there." };
     case "caught":
+      if (current.cannons.some((gun) => gun.aboard)) {
+        return current.cannons[0]!.ball
+          ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He lay in the barrel on top of the ball until the hook came. Fire the ball first, as he is let go: it goes through the crate, and there are three more bales in that." }
+          : blank
+            ? { eyebrow: "The Queen's hook", title: "Hooked", line: "The cannon went off before he was in it, and there was no bale left to fire it again. The second bale on the gold pan waits until he is lying in the barrel." }
+            : { eyebrow: "The Queen's hook", title: "Hooked", line: "He lay in the barrel until the hook came. A bale on the gold pan fires him across the room: put one on the bracket on the far wall first." };
+      }
       if (current.caged) {
         return { eyebrow: "The Queen's hook", title: "Caged", line: flung ? "The plank went over, but he was not on the red when it did. The bale takes a moment to come down: throw it as he comes on to the cushion." : "He wallowed off the end of the cushion and into the cage. That plank will not wait for him: a bale on its gold end while he is still on the red." };
       }
@@ -879,7 +1020,7 @@ function showResult(current: Game): void {
     save();
   }
   const stats: Array<[string, string]> = [
-    ["Bales thrown", `${current.level.bales - current.balesLeft} of ${current.level.bales}`],
+    ["Bales thrown", `${current.balesHad - current.balesLeft} of ${current.balesHad}`],
     ["Time", `${overAt.toFixed(1)} s`],
   ];
   if (home && last) {
@@ -1059,6 +1200,17 @@ function drawRoom(g: Element, level: LevelDef, index: number): void {
     mark(g, "ellipse", { cx: fan.x + fan.side * 0.2, cy: fan.y, rx: 0.45, ry: 0.95, fill: "#33333a" });
     mark(g, "line", { ...line, x1: fan.x + fan.side * 0.9, y1: fan.y, x2: fan.x + fan.side * 3.4, y2: fan.y, stroke: "#33333a", "stroke-width": 1.4, "stroke-dasharray": "3 3" });
   }
+  // A toaster, a cannon and its crate, and a wall of treacle.
+  for (const rack of level.toasters) {
+    mark(g, "rect", { x: rack.x - rack.w / 2 - 0.2, y: rack.floor - 0.6, width: rack.w + 0.4, height: rack.rim - rack.floor + 0.6, fill: "#b5651d" });
+    mark(g, "rect", { x: rack.x - rack.w / 2, y: rack.floor, width: rack.w, height: rack.rim - rack.floor + 0.1, fill: "#1d1512" });
+  }
+  for (const gun of level.cannons) {
+    mark(g, "line", { ...line, x1: gun.breech.x - 0.4, y1: gun.breech.y, x2: gun.muzzle.x, y2: gun.muzzle.y, stroke: "#33333a", "stroke-width": 7 });
+    mark(g, "line", { ...line, x1: gun.muzzle.x + 0.5, y1: gun.muzzle.y + 0.18, x2: gun.muzzle.x + 3, y2: gun.muzzle.y + 1.08, stroke: "#33333a", "stroke-width": 1.4, "stroke-dasharray": "3 3" });
+  }
+  for (const crate of level.crates) mark(g, "rect", { x: crate.x - crate.half, y: crate.y - crate.half, width: crate.half * 2, height: crate.half * 2, fill: "#e0a92a", stroke: "#7a4e22", "stroke-width": 2, "vector-effect": "non-scaling-stroke" });
+  for (const wall of level.treacles) mark(g, "rect", { x: wall.x0, y: wall.y0, width: wall.x1 - wall.x0, height: wall.y1 - wall.y0, fill: "#5a2a08", opacity: 0.55 });
   // A mine: its pennant.
   for (const mine of level.mines) {
     mark(g, "path", { d: `M${mine.x} ${mine.y} V${mine.y + 2.6} L${mine.x + 1.1} ${mine.y + 2} L${mine.x} ${mine.y + 1.4}`, fill: "#cf3420", stroke: "#1d1512", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
@@ -1090,7 +1242,9 @@ function drawMap(): void {
     const stars = saved.stars[level.key] ?? 0;
     const tally = document.createElement("i");
     tally.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-    sub.append(tally, ` ${index > saved.reached ? "Not reached yet" : (FEATURE[level.key] ?? "")}`);
+    const what = document.createElement("em");
+    what.textContent = index > saved.reached ? "Not reached yet" : (FEATURE[level.key] ?? "");
+    sub.append(tally, what);
     row.append(name, sub);
     row.addEventListener("click", () => {
       sound.unlock();

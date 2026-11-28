@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { BAKEHOUSE, BOIL, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, GNAW, GRANARY, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
-import { GOOD_DROP, LETS, PLANS, bakehousePlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, yardPlan, type Move } from "../src/sim/pilot";
+import { BAKEHOUSE, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
+import { CUSHION, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
   await loadPhysics();
@@ -1207,13 +1207,13 @@ test("yard: let go after a pot, a bale in the gap after its pot and one on the p
 test("yard: the sky keeps time before he is let go, a pot in each place every four seconds", () => {
   const game = new Game(YARD);
   const landed: number[][] = [[], [], []];
-  for (let step = 0; step < Math.round(13 / STEP); step += 1) {
+  for (let step = 0; step < Math.round(15 / STEP); step += 1) {
     game.wait();
     for (const event of game.drain()) if (event.type === "pot") landed[event.column]!.push(game.sky);
   }
   assert.equal(game.phase, "ready");
   assert.equal(game.time, 0);
-  assert.ok(Math.abs(game.sky - 13) < 0.02);
+  assert.ok(Math.abs(game.sky - 15) < 0.02);
   landed.forEach((times, column) => {
     assert.ok(times.length >= 3, `place ${column} had ${times.length}`);
     for (let index = 1; index < times.length; index += 1) assert.ok(Math.abs(times[index]! - times[index - 1]! - SKY_EVERY) < 0.02, `place ${column}`);
@@ -1397,8 +1397,236 @@ test("granary: thrown too soon, the fan's bale is gone before he drops past it, 
   assert.ok(fried.x < GRANARY.left + 1.4);
 });
 
-test("the house is twelve rooms, each under the last, and only the bottom one is home", () => {
-  assert.equal(LEVELS.length, 12);
+/** A run of any room with the time of each thing that happened in it. */
+function timed(level: LevelDef, hands: (game: Game) => Input, limit = 40): { game: Game; events: Array<GameEvent & { t: number }> } {
+  const game = new Game(level);
+  const events: Array<GameEvent & { t: number }> = [];
+  game.start();
+  while (!game.over && game.time < limit) {
+    game.step(hands(game));
+    for (const event of game.drain()) events.push({ ...event, t: game.time });
+  }
+  return { game, events };
+}
+
+/** Whether a room is done by these moves. */
+function done(level: LevelDef, moves: Move[]): boolean {
+  const { game } = timed(level, pilot(moves));
+  const home = game.phase === "home";
+  game.dispose();
+  return home;
+}
+
+/** The first and last quarter second at which a plan gets him home, from none to `to`. */
+function window(level: LevelDef, plan: (at: number) => Move[], to: number): [number, number] {
+  const times: number[] = [];
+  for (let at = 0; at <= to; at += 0.25) if (done(level, plan(at))) times.push(at);
+  return [times[0] ?? -1, times[times.length - 1] ?? -1];
+}
+
+test("breakfast room: toast, wind and a bale in the floor get him home whole, with three stars", () => {
+  const { game, events } = timed(BREAKFAST, pilot(breakfastPlan()));
+  assert.equal(game.phase, "home");
+  assert.equal(game.stars, 3);
+  assert.equal(game.cracks, 0);
+  assert.equal(game.balesLeft, BREAKFAST.bales - 3);
+  const lever = when(events, "lever");
+  const pop = events.find((event) => event.type === "pop") as Extract<GameEvent, { type: "pop" }> & { t: number };
+  assert.ok(Math.abs(pop.t - lever - POP) < 0.05, `it pops ${(pop.t - lever).toFixed(2)}s after the toast goes in`);
+  assert.equal(pop.took, true, "and he goes up with it");
+  // The fan is clockwork: one bale is so much wind, and then it stops.
+  const fan = events.filter((event) => event.type === "fan") as Array<Extract<GameEvent, { type: "fan" }> & { t: number }>;
+  assert.deepEqual(fan.map((event) => event.on), [true, false]);
+  assert.ok(fan.every((event) => event.wound));
+  assert.ok(Math.abs(fan[1]!.t - fan[0]!.t - FAN_RUN) < 0.05);
+  game.dispose();
+});
+
+test("breakfast room: nothing in it moves until a bale sets it going", () => {
+  const game = new Game(BREAKFAST);
+  for (let step = 0; step < 300; step += 1) game.wait();
+  assert.deepEqual(game.drain(), []);
+  assert.equal(game.fans[0]!.choked, true, "the fan is run down");
+  assert.equal(game.toasters[0]!.left, -1, "and the toaster is empty");
+  game.dispose();
+});
+
+test("breakfast room: each of its three places has him without its bale", () => {
+  const rack = BREAKFAST.toasters[0]!;
+  // No toast: he is on the wires.
+  const toast = timed(BREAKFAST, pilot(breakfastPlan({ toast: false })));
+  assert.equal(toast.game.phase, "fried");
+  assert.ok(Math.abs(toast.events.find((event) => event.type === "fried")!.x - rack.x) < 0.5);
+  assert.equal(count(toast.events, "pop"), 0);
+  // No wind: he goes up, and comes down where he went up from, with the toast gone.
+  const fan = timed(BREAKFAST, pilot(breakfastPlan({ fan: false })));
+  assert.equal(fan.game.phase, "fried");
+  assert.equal(count(fan.events, "pop"), 1);
+  assert.ok(Math.abs(fan.events.find((event) => event.type === "fried")!.x - rack.x) < 0.5);
+  // No bale in the floor.
+  const gap = timed(BREAKFAST, pilot(breakfastPlan({ gap: false })));
+  assert.equal(gap.game.phase, "fried");
+  assert.ok(Math.abs(gap.events.find((event) => event.type === "fried")!.x - BREAKFAST.sockets[2]!.x) < 0.2);
+  for (const each of [toast, fan, gap]) each.game.dispose();
+});
+
+test("breakfast room: every bale thrown at once, or the toast and the wind together, and he is fried", () => {
+  for (let at = 0; at <= 12; at += 0.25) {
+    assert.ok(!done(BREAKFAST, breakfastPlan({ toast: at, fan: at, gap: at })), `all three at ${at}s`);
+    assert.ok(!done(BREAKFAST, breakfastPlan({ toast: at, fan: at })), `toast and wind at ${at}s`);
+  }
+});
+
+test("breakfast room: the toast and the wind each have more than two seconds to be thrown in, and neither is at the start", () => {
+  const toast = window(BREAKFAST, (at) => breakfastPlan({ toast: at }), 10);
+  assert.ok(toast[0] >= 1.5 && toast[1] - toast[0] >= 2.25, `the toast: ${toast}`);
+  const fan = window(BREAKFAST, (at) => breakfastPlan({ fan: at }), 10);
+  assert.ok(fan[0] >= 3.5 && fan[1] - fan[0] >= 2.25, `the wind: ${fan}`);
+  const gap = window(BREAKFAST, (at) => breakfastPlan({ gap: at }), 13);
+  assert.ok(gap[0] === 0 && gap[1] >= 9, `the gap in the floor: ${gap}`);
+});
+
+test("gun room: the ball, a bale to be fired into, the match again and a bale in the floor get him home with three stars", () => {
+  const { game, events } = timed(GUNROOM, pilot(gunroomPlan()));
+  assert.equal(game.phase, "home");
+  assert.equal(game.stars, 3);
+  assert.equal(game.cracks, 0);
+  // Two bales to start with and three in the crate: four thrown, one left.
+  assert.equal(game.balesLeft, GUNROOM.bales + GUNROOM.crates[0]!.bales - 4);
+  const shots = events.filter((event) => event.type === "shot") as Array<Extract<GameEvent, { type: "shot" }> & { t: number }>;
+  assert.deepEqual(shots.map((shot) => shot.what), ["ball", "egg"]);
+  const crate = events.find((event) => event.type === "crate") as Extract<GameEvent, { type: "crate" }> & { t: number };
+  assert.equal(crate.bales, 3);
+  assert.equal(game.balesHad, GUNROOM.bales + 3);
+  assert.ok(crate.t > shots[0]!.t && crate.t - shots[0]!.t < 0.3, "the ball is through the crate at once");
+  assert.equal(count(events, "burst"), 1, "and the bale on the far wall takes him");
+  game.dispose();
+});
+
+test("gun room: the crate hangs and the ball stays in until a bale is on the pan", () => {
+  const game = new Game(GUNROOM);
+  for (let step = 0; step < 300; step += 1) game.wait();
+  assert.deepEqual(game.drain(), []);
+  assert.equal(game.cannons[0]!.ball, true);
+  assert.equal(game.crates[0]!.whole, true);
+  assert.equal(game.balesLeft, GUNROOM.bales);
+  game.dispose();
+});
+
+test("gun room: each of its four bales is wanted", () => {
+  // No ball fired: the way into the barrel is there, but two bales are not enough for the rest.
+  const ball = timed(GUNROOM, pilot(gunroomPlan({ ball: false })));
+  assert.notEqual(ball.game.phase, "home");
+  // Nothing on the far wall: it is a wall.
+  const butt = timed(GUNROOM, pilot(gunroomPlan({ butt: false })));
+  assert.equal(butt.game.phase, "broken");
+  assert.ok(butt.events.find((event) => event.type === "broken")!.x > GUNROOM.right - 1);
+  // Never fired: he lies in the barrel until the hook has him.
+  const fire = timed(GUNROOM, pilot(gunroomPlan({ fire: false })));
+  assert.equal(fire.game.phase, "caught");
+  // No bale in the floor.
+  const gap = timed(GUNROOM, pilot(gunroomPlan({ gap: false })));
+  assert.equal(gap.game.phase, "fried");
+  for (const each of [ball, butt, fire, gap]) each.game.dispose();
+});
+
+test("gun room: the ball is the end of him if he is in front of it, and goes through a bale", () => {
+  // He is in the barrel by six seconds: the ball takes him with it.
+  const late = timed(GUNROOM, pilot(gunroomPlan({ ball: 6 })));
+  assert.equal(late.game.phase, "broken");
+  assert.deepEqual(late.events.filter((event) => event.type === "shot").map((event) => (event as Extract<GameEvent, { type: "shot" }>).what), ["ball"]);
+  // A bale on the far wall before the ball is fired is holed, and is no use to him.
+  const soon = timed(GUNROOM, pilot(gunroomPlan({ butt: 0, ball: 0.5 })));
+  assert.equal(count(soon.events, "holed"), 1);
+  assert.equal(soon.game.phase, "broken");
+  for (const each of [late, soon]) each.game.dispose();
+});
+
+test("gun room: every bale thrown at once never does it, and each has seconds to be thrown in", () => {
+  for (let at = 0; at <= 14; at += 0.25) assert.ok(!done(GUNROOM, gunroomPlan({ ball: at, butt: at, fire: at, gap: at })), `all four at ${at}s`);
+  const ball = window(GUNROOM, (at) => gunroomPlan({ ball: at }), 10);
+  assert.ok(ball[0] === 0 && ball[1] >= 4, `the ball: ${ball}`);
+  const butt = window(GUNROOM, (at) => gunroomPlan({ butt: at }), 12);
+  assert.ok(butt[0] >= 0.75 && butt[1] - butt[0] >= 6, `the far wall: ${butt}`);
+  const fire = window(GUNROOM, (at) => gunroomPlan({ fire: at }), 15);
+  assert.ok(fire[0] >= 4.5 && fire[1] - fire[0] >= 6, `the match: ${fire}`);
+});
+
+test("stillroom: three bales stuck to the wall as a stair and one in the cupboard get him home with three stars", () => {
+  const { game, events } = timed(STILLROOM, pilot(stillroomPlan()));
+  assert.equal(game.phase, "home");
+  assert.equal(game.stars, 3);
+  assert.equal(game.cracks, 0);
+  assert.equal(game.balesLeft, STILLROOM.bales - 4);
+  assert.equal(count(events, "stuck"), 3);
+  game.dispose();
+});
+
+test("stillroom: the treacle waits for him to be let go, and a bale sticks only where it has run", () => {
+  const wall = STILLROOM.treacles[0]!;
+  const game = new Game(STILLROOM);
+  for (let step = 0; step < 300; step += 1) game.wait();
+  assert.equal(game.treacles[0]!.front, wall.y1, "it has not started");
+  game.dispose();
+  // All three stairs as he is let go: the wall is dry, they fall, and so does he.
+  const dry = timed(STILLROOM, pilot(stillroomPlan({ stairs: [0, 0, 0] })));
+  assert.equal(count(dry.events, "stuck"), 0);
+  assert.equal(dry.game.phase, "fried");
+  // A stuck bale stays where it was put, leaning toward the cupboard.
+  const wet = timed(STILLROOM, pilot(stillroomPlan({ cushion: false })), 5);
+  const at = tile(2, 0);
+  const stair = wet.game.bales.find((bale) => bale.stuck && Math.abs(bale.x - at.x) < 0.01)!;
+  assert.ok(Math.abs(stair.y - at.y) < 0.01);
+  assert.ok(stair.turn < -0.2, "its right end is the low one");
+  for (const each of [dry, wet]) each.game.dispose();
+});
+
+test("stillroom: with no bales, or without any one of the stairs, he is in the jam", () => {
+  const none = timed(STILLROOM, pilot([]));
+  assert.equal(none.game.phase, "fried");
+  none.game.dispose();
+  for (let index = 0; index < 3; index += 1) {
+    const stairs: Array<boolean | number> = [true, true, true];
+    stairs[index] = false;
+    assert.ok(!done(STILLROOM, stillroomPlan({ stairs })), `without stair ${index + 1}`);
+  }
+});
+
+test("stillroom: one bale stuck to the wall is never enough, wherever it is", () => {
+  const wall = STILLROOM.treacles[0]!;
+  for (let col = 0; col < wall.cols; col += 1) {
+    for (let row = 0; row < wall.rows; row += 1) {
+      assert.ok(!done(STILLROOM, stillroomPlan({ tiles: [[col, row]] })), `only ${col},${row}`);
+    }
+  }
+});
+
+test("stillroom: without the bale in the cupboard he is home with a crack", () => {
+  const { game } = timed(STILLROOM, pilot(stillroomPlan({ cushion: false })));
+  assert.equal(game.phase, "home");
+  assert.equal(game.cracks, 1);
+  assert.equal(game.stars, 2);
+  assert.ok(CUSHION.x > STILLROOM.treacles[0]!.x1, "the cupboard is not treacled");
+  game.dispose();
+});
+
+test("stillroom: every bale thrown at once never does it, and each stair has two seconds to be thrown in", () => {
+  for (let at = 0; at <= 10; at += 0.25) assert.ok(!done(STILLROOM, stillroomPlan({ stairs: [at, at, at], cushion: at })), `all four at ${at}s`);
+  let last = 0;
+  for (let index = 0; index < 3; index += 1) {
+    const span = window(STILLROOM, (at) => {
+      const stairs: Array<boolean | number> = [true, true, true];
+      stairs[index] = at;
+      return stillroomPlan({ stairs });
+    }, 9);
+    assert.ok(span[0] > 0 && span[1] - span[0] >= 2, `stair ${index + 1}: ${span}`);
+    assert.ok(span[0] > last, "each is later than the one before");
+    last = span[0];
+  }
+});
+
+test("the house is fifteen rooms, each under the last, and only the bottom one is home", () => {
+  assert.equal(LEVELS.length, 15);
   LEVELS.forEach((level, index) => {
     assert.equal(level.top, LARDER.top - STOREY * index, level.name);
     assert.equal(level.ends, index === LEVELS.length - 1 ? "nest" : "roost", level.name);

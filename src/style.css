@@ -412,7 +412,7 @@ button {
 }
 
 #map {
-  --row: clamp(34px, calc((100dvh - 210px) / 12), 76px);
+  --row: clamp(29px, calc((100dvh - 210px) / 15), 76px);
   padding-bottom: 14px;
 }
 
@@ -480,6 +480,11 @@ button {
   letter-spacing: 0.08em;
 }
 
+#floors button.floor em {
+  margin-left: 0.35em;
+  font-style: normal;
+}
+
 #floors button.floor.here {
   background: rgb(233 172 34 / 0.32);
 }
@@ -495,6 +500,35 @@ button {
 #floors button.floor:disabled {
   opacity: 0.5;
   box-shadow: none;
+}
+
+/* Fifteen rooms on a phone: a line each, the name and its stars. */
+@media (max-height: 840px) {
+  #floors button.floor {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  #floors button.floor b {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  #floors button.floor span {
+    flex: none;
+    overflow: visible;
+  }
+
+  #floors button.floor em {
+    display: none;
+  }
+
+  #floors button.floor.here b::after {
+    content: " \2190";
+    font-size: 15px;
+  }
 }
 
 .older {
@@ -528,6 +562,7 @@ button {
 
 #ready p {
   flex: 1;
+  min-width: 0;
   margin: 0;
   font: 600 15px var(--ui);
   line-height: 1.2;
@@ -535,8 +570,7 @@ button {
 
 #ready p b {
   display: block;
-  font: 700 21px var(--display);
-  white-space: nowrap;
+  font: 700 21px/1.05 var(--display);
 }
 
 #ready p span {

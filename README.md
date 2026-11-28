@@ -7,9 +7,10 @@ shelves, down drops, on to see-saws, past holes that lead to her frying pan. All
 do is have a straw bale thrown in: **tap, and a bale lands there a moment later.** Straw is
 soft. Nothing else in a kitchen is, bar water.
 
-This is a third try at the game, and so far it is twelve rooms, one under another: **The
+This is a third try at the game, and so far it is fifteen rooms, one under another: **The
 Larder**, **The Scullery**, **The Mill**, **The Buttery**, **The Cistern**, **The Servery**,
-**The Cellar**, **The Bakehouse**, **The Pastry**, **The Pantry**, **The Granary** and **The Yard**. They were built to find out whether throwing
+**The Cellar**, **The Bakehouse**, **The Pastry**, **The Pantry**, **The Granary**, **The
+Breakfast Room**, **The Gun Room**, **The Stillroom** and **The Yard**. They were built to find out whether throwing
 bales is fun, how one room hands him on to the next, and whether each room can bring a new
 contraption without a new control. The house is one tall building and he falls down through it, but each room is a
 short game of its own: at the bottom of a room a hen keeps a **roost**, and once he is on it he
@@ -33,7 +34,7 @@ properly, or `?room=8` to open it at the eighth room.
 - **Tap** anywhere in the kitchen and a bale is thrown there. It takes about half a second to
   arrive, so tap where he is going to be, not where he is.
 - **Press and slide** to see where the bale will go before you let go.
-- A few bales a room: from three to six, counted at the bottom left while he is on his way down.
+- A few bales a room: from two to six, counted at the bottom left while he is on his way down.
   Nothing is drawn over the top of the room. **R** starts the room again, and so
   does the card at the end of a go; **♪** on a card (or **M**) mutes the sound.
 - The button beside it is **the map**: the whole house in section, every room with its stars
@@ -145,6 +146,29 @@ long before it is wanted. There is a gap in the loft, over a pan; then the end o
 where a winnowing fan on the far wall blows him across the room and down behind the floor,
 unless a bale is standing in its mouth as he drops; then a gap in the floor.
 
+The Breakfast Room has a toaster in the middle of it, and the way goes into it. A bale in the
+slot is toast: he lands on it, and three seconds after it went in it pops, and he goes up with
+it. With no toast in it he is on the wires. Up in the air he is going nowhere but down again,
+unless the fan is blowing: it is clockwork, it hangs from the ceiling, and a bale on its gold
+pan is two and a half seconds of wind, which is enough to put him over the dresser. So the
+fan is started when the toast is nearly done, not when it goes in. Then a gap in the floor.
+
+The Gun Room has a cannon on the wall with one ball in it, and a bale on its gold pan is the
+match. He has two bales, and that is not enough; but a crate hangs in front of the cannon
+with three more in it, and the ball goes through the crate. It goes through him as well, if
+he has got down in front of it, and through a bale. After that the barrel is empty, and the
+way goes into it: the next bale on the pan fires *him* across the room, where the crate was,
+at the far wall. A bale stood on the bracket there is what he wants to hit, and it is put
+there after the ball has gone by. Then a gap in the floor.
+
+The Stillroom has no shelves. Under the hatch there is a stub and then nothing, down to a pan
+as long as the floor. But the wall is tiled, and treacle runs down the tiles from a trough,
+starting a little after he is let go: a bale thrown at a tile the treacle has covered sticks
+there, leaning down towards the cupboard in the corner, and what lands on it wallows down it
+and off the low end. So his way is a stair of stuck bales, laid as he goes, because the
+treacle is only a little ahead of him; a bale thrown at a dry tile falls in the pan. The last
+stair drops him in at the cupboard, whose floor is as hard as any: a bale there too.
+
 The Yard is the last room, and it is out of doors: the Queen is throwing the kitchen after
 him. In three places a pot comes down every four seconds, and they keep time before he is
 let go as well as after, so *when* he is let go matters. One place is where he comes down
@@ -180,7 +204,10 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=pastry 1:-0.9,20.6 9:3.1,24
                                  #   npx tsx scripts/kitchen.ts room=pantry 1:0.3,15.3 5.5:-2.4,21.05
                                  #   npx tsx scripts/kitchen.ts room=granary 1.2:1,27.1 4.5:3,24.8 8.6:0.6,20.6
-                                 #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.2,25.6
+                                 #   npx tsx scripts/kitchen.ts room=breakfast 3.4:-0.6,24.5 5.8:1.95,28 9:0.4,20.4
+                                 #   npx tsx scripts/kitchen.ts room=gunroom 0.5:-3.1,27 2:3.2,26 7:-3.1,27 10:-0.4,20
+                                 #   npx tsx scripts/kitchen.ts room=stillroom 1.7:-1.35,26.9 3.3:-0.45,25.3 4.9:0.45,23.7 6:2,22.6
+                                 #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
 npm run build
 npm run check                    # typecheck, tests and build
@@ -191,7 +218,8 @@ src/sim/      rules and physics, headless (Rapier 3D held to one plane, fixed 60
               no Math.random)
   kitchen.ts    the rooms, the egg, the bales, the see-saws, the water wheel, the revolving
                 door, the cistern, the dumbwaiter, the barrel, the mines, the embers and the
-                kettle, the jellies and the pie, the holes, the hook and the one rule
+                kettle, the jellies and the pie, the toaster, the cannon, the treacle, the
+                holes, the hook and the one rule
   pilot.ts      a scripted player for each room, for tests and ?auto
 src/render/   PlayCanvas view; reads the sim, never writes it
   stage.ts      the kitchen as a doll's house with its front off

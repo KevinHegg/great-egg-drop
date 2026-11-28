@@ -1,13 +1,14 @@
 # The Great Eggscape: working rules
 
 A mobile-first physics game. The Egg King falls through the Queen's kitchen by himself, and the
-player's only move is to tap a place and have a straw bale thrown there. Prototype stage: twelve
+player's only move is to tap a place and have a straw bale thrown there. Prototype stage: fifteen
 rooms, The Larder, The Scullery, The Mill, The Buttery, The Cistern, The Servery, The Cellar,
-The Bakehouse, The Pastry, The Pantry, The Granary and The Yard, built to find out whether that one verb is fun,
+The Bakehouse, The Pastry, The Pantry, The Granary, The Breakfast Room, The Gun Room, The
+Stillroom and The Yard, built to find out whether that one verb is fun,
 how one room hands him on to the next, and whether a room can bring a new contraption without
 a new control. The user's verdict on the Larder alone: "This is good."; on the first two
-rooms: "These are playing well."; on the first nine: "These all play well." The Pantry, the
-Granary and the Yard have not been played by the user yet.
+rooms: "These are playing well."; on the first nine: "These all play well." The Breakfast
+Room, the Gun Room and the Stillroom have not been played by the user yet.
 
 Two earlier games are frozen and published beside this one. Do not merge them back or change
 them in passing; they are kept as they were on purpose.
@@ -237,6 +238,46 @@ them in passing; they are kept as they were on purpose.
     him home at no moment (a test sweeps every tenth of a second).
   - The long shelf runs back to the wall under the top one. Before that, a bale landing on
     him turned him round and he dropped off the open end straight into the nest.
+  - The pot over the feather bed is timed and placed so that, with no roof, it finds him
+    with half a second to spare either way. It used to find him with a tenth of a second,
+    and moving the Yard three storeys down (Rapier works in 32-bit floats, so a room's
+    height changes its bounces a little) was enough for it to miss. Do not leave a kill
+    that marginal: when rooms are added above a room, its tests must still pass.
+- **The vocabulary of a room.** A `LevelDef` is nothing but lists of typed elements (`blocks`,
+  `seesaws`, `wheels`, `doors`, `flaps`, `tanks`, `lifts`, `barrels`, `mats`, `mines`,
+  `hearths`, `kettles`, `jellies`, `pies`, `gloves`, `traps`, `cats`, `switches`, `fans`,
+  `toasters`, `cannons`, `crates`, `treacles`, `skies`, `pits`, `cages`, `sockets`, `nest`).
+  Each type has one definition, one rule in `Game` and one builder in the stage, so the same
+  element is the same thing in every room it is put in: reuse the type, do not write a
+  look-alike. The user asked for exactly this ("some sort of algebra of room elements so that
+  the same element in different rooms look and function the same").
+  - The gold pan ("a bale here sets a machine off") is drawn by one helper, `tray()` in the
+    stage, for every machine. In the sim, the new machines share `plate()` and `pressed()`;
+    the six older ones (sluice, brake, cistern, dumbwaiter, barrel, pie) still have their own
+    copies of the contact test. Fold them in only with their tests green before and after.
+  - A fan is one type: the Granary's blows until a bale chokes it, the Breakfast Room's
+    (`pan` set) is clockwork and blows `FAN_RUN` seconds for each bale on its pan. Same
+    drawing, same lamp: green blowing, red stopped.
+- The Breakfast Room's toaster (`ToasterDef`): a bale at rest in the slot is the toast, and
+  `POP` seconds later it pops and throws whatever is on it straight up (`POP_TOSS`). With no
+  bale in it the floor of the slot is wires, and he is fried.
+  - The fan first stood on the wall beside the shelf, and blew him into the toaster on his
+    way down: every bale thrown at once won. Now it hangs in mid-room, he drops behind it,
+    and `FAN_RUN` is shorter than `POP`, so toast and wind cannot be one double tap.
+- The Gun Room's cannon (`CannonDef`): the first bale on its pan fires the ball, later ones
+  fire whatever is in the bore (`shot` says what). A ball breaks a crate (`CrateDef`, which
+  adds its bales to `balesLeft`), goes through bales (`holed`), ends him, and stops at
+  anything else. He counts as waiting while he lies in the bore, so the hook is slow.
+  - A crate is the restock for the one-egg run the user wants later.
+- The Stillroom's wall (`TreacleDef`): tiles, and a front that runs down from `y1` at `run`
+  metres a second from `after` seconds after he is let go. `aim()` snaps a tap in the panel
+  to its tile; the bale sticks (a fixed body, leaning `STUCK_TURN` toward `lean`) only if
+  the front has passed that tile when it lands, and otherwise is an ordinary bale and falls.
+  On a stuck bale he crawls at `STICKY` toward its low end.
+  - Tried and thrown away: bales that slid down the treacle (all at once still won); a
+    zig-zag of bales leaning both ways (one bale bursting under him did the room); placing
+    by exact position (too fine for a thumb, hence tiles).
+  - Two-bale stairs exist and are meant to: they are harder to find than the three-bale one.
 - Blocks with the look `bare` collide and are not drawn: the machine they belong to draws them.
 - New rooms have no mines, on purpose: the user said a thing repeated loses its surprise.
 - The map (`drawMap` in `src/main.ts`) is drawn from the `LevelDef`s, so a new room is on it
@@ -309,7 +350,7 @@ them in passing; they are kept as they were on purpose.
 
 - Development: `npm run dev` (port 5180); `?auto` lets the scripted player play
 - Tests: `npm test`; full acceptance: `npm run check`
-- Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|yard] [wait=seconds] [time:x,y ...]`
+- Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|breakfast|gunroom|stillroom|yard] [wait=seconds] [time:x,y ...]`
   (heights as if the room stood where the Larder does; `wait=` runs the yard's sky before he is let go)
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not
   tick (a hidden tab), and the sky while he is on the hatch; set `__egg.stage.app.timeScale = 0` first, `__egg.restart()` to begin,

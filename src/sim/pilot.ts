@@ -1,4 +1,4 @@
-import { BUTTERY, CISTERN, GRANARY, LARDER, PANTRY, PASTRY, SCULLERY, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
+import { BALE_FLIGHT, BREAKFAST, BUTTERY, CISTERN, GRANARY, GUNROOM, LARDER, PANTRY, PASTRY, SCULLERY, STILLROOM, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
 
 /** What a player does on a screen, as a list of things to wait for and where to put the bale. */
 export interface Move {
@@ -222,6 +222,73 @@ export function granaryPlan(options: { gap?: boolean | number; fan?: boolean | n
   ];
 }
 
+/** A time to throw at, or the moment for it. */
+const cue = (when: true | number, moment: Move["when"]): Move["when"] => (when === true ? moment : (game) => game.time > when);
+
+/**
+ * The twelfth screen played properly: toast in the toaster once he is well along the shelf to
+ * it, a bale on the fan's pan once he is in the slot, and one in the gap in the floor. As
+ * numbers, they are times to throw at, whatever he is doing.
+ */
+export function breakfastPlan(options: { toast?: boolean | number; fan?: boolean | number; gap?: boolean | number } = {}): Move[] {
+  const { toast = true, fan = true, gap = true } = options;
+  const [slot, pan, hole] = BREAKFAST.sockets;
+  const rack = BREAKFAST.toasters[0]!;
+  const aboard = (game: Game): boolean => Math.abs(game.egg.x - rack.x) < rack.w / 2 && game.egg.y < rack.rim + 0.9;
+  return [
+    ...(toast === false ? [] : [{ when: cue(toast, (game) => game.egg.x < rack.x + 2.4 && game.egg.y < rack.rim + 3), x: slot!.x, y: slot!.seat!.y }]),
+    ...(fan === false ? [] : [{ when: cue(fan, aboard), x: pan!.x, y: pan!.seat!.y }]),
+    ...(gap === false ? [] : [{ when: cue(gap, (game) => game.egg.y < rack.floor - 1), x: hole!.x, y: hole!.seat!.y }]),
+  ];
+}
+
+/**
+ * The thirteenth screen played properly: the ball at once, a bale on the bracket when the ball
+ * has gone by, a bale to fire him when he is lying in the barrel, and one in the gap in the
+ * floor. As numbers, they are times to throw at.
+ */
+export function gunroomPlan(options: { ball?: boolean | number; butt?: boolean | number; fire?: boolean | number; gap?: boolean | number } = {}): Move[] {
+  const { ball = true, butt = true, fire = true, gap = true } = options;
+  const [pan, bracket, hole] = GUNROOM.sockets;
+  const gun = GUNROOM.cannons[0]!;
+  return [
+    ...(ball === false ? [] : [{ when: cue(ball, (game) => game.time > 0.5), x: pan!.x, y: pan!.seat!.y }]),
+    ...(butt === false ? [] : [{ when: cue(butt, (game) => !game.cannons[0]!.ball && game.balls.length === 0), x: bracket!.x, y: bracket!.seat!.y }]),
+    ...(fire === false ? [] : [{ when: cue(fire, (game) => game.cannons[0]!.aboard && game.idle > 0.5), x: pan!.x, y: pan!.seat!.y }]),
+    ...(gap === false ? [] : [{ when: cue(gap, (game) => game.egg.x > 0 && game.egg.y < gun.breech.y - 2), x: hole!.x, y: hole!.seat!.y }]),
+  ];
+}
+
+/** The middle of a tile of the stillroom's wall: columns from the left, rows from the top. */
+export function tile(col: number, row: number): { x: number; y: number } {
+  const wall = STILLROOM.treacles[0]!;
+  return { x: wall.x0 + ((col + 0.5) * (wall.x1 - wall.x0)) / wall.cols, y: wall.y1 - ((row + 0.5) * (wall.y1 - wall.y0)) / wall.rows };
+}
+
+/** The stair the stillroom's plan lays, and where its cushion goes: on the cupboard's floor. */
+export const STAIR: Array<[number, number]> = [[2, 0], [3, 2], [4, 4]];
+export const CUSHION = { x: 2, y: STILLROOM.treacles[0]!.y0 + 0.1 };
+
+/**
+ * The fourteenth screen played properly: three bales stuck to the wall as a stair, each as soon
+ * as the treacle has run over its tile, and one on the floor of the cupboard. `stairs` as
+ * numbers are times to throw each at; `tiles` is another stair than the plan's.
+ */
+export function stillroomPlan(options: { stairs?: Array<boolean | number>; cushion?: boolean | number; tiles?: Array<[number, number]> } = {}): Move[] {
+  const { stairs = [true, true, true], cushion = true, tiles = STAIR } = options;
+  const wall = STILLROOM.treacles[0]!;
+  // The treacle has to be there when the bale is, and a little over.
+  const wet = (y: number) => (game: Game): boolean => game.treacles[0]!.front - wall.run * (BALE_FLIGHT - 0.2) < y;
+  return [
+    ...tiles.flatMap(([col, row], index) => {
+      const when = stairs[index] ?? true;
+      const at = tile(col, row);
+      return when === false ? [] : [{ when: cue(when, wet(at.y)), x: at.x, y: at.y }];
+    }),
+    ...(cushion === false ? [] : [{ when: cue(cushion, (game) => game.bales.filter((bale) => bale.stuck).length >= tiles.length), x: CUSHION.x, y: CUSHION.y }]),
+  ];
+}
+
 /** Whether a pot has come down in this place in the yard since he was let go, and at least this long after. */
 const since = (game: Game, place: number, after = 0): boolean => (game.skies[place]?.last ?? -1) > game.sky - game.time + after;
 
@@ -261,6 +328,9 @@ export const PLANS: Record<string, () => Move[]> = {
   pastry: () => pastryPlan(),
   pantry: () => pantryPlan(),
   granary: () => granaryPlan(),
+  breakfast: () => breakfastPlan(),
+  gunroom: () => gunroomPlan(),
+  stillroom: () => stillroomPlan(),
   yard: () => yardPlan(),
 };
 

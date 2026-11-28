@@ -1,16 +1,18 @@
 import * as pc from "playcanvas";
 import {
   BALE_H,
-  BALE_W, CAT_LEAP, CAT_STIR,
+  BALE_W, BALL_R, CAT_LEAP, CAT_STIR,
   DOOR_SLOT,
   DOOR_WALL,
   EGG,
   LIFT_TILT,
+  POP,
   PORTS,
   SHUTTER,
   eggOutline,
   type BarrelDef,
   type Block,
+  type CrateDef,
   type DoorDef,
   type Game,
   type GameEvent,
@@ -18,6 +20,7 @@ import {
   type LiftDef,
   type Port,
   type TankDef,
+  type TreacleDef,
   type WheelDef,
 } from "../sim/kitchen";
 
@@ -227,7 +230,17 @@ export class Stage {
   /** What each glowing paint glows with when the lights are on. */
   private readonly glows = new Map<string, pc.Color>();
   private toggles: Array<{ lever: pc.Entity; side: number; k: number }> = [];
-  private blowers: Array<{ blades: pc.Entity; lamps: [pc.Entity, pc.Entity]; ribbons: pc.Entity[]; motes: pc.Entity[]; x: number; y: number; side: number; reach: number; tall: number; turn: number; k: number }> = [];
+  private blowers: Array<{ blades: pc.Entity; lamps: [pc.Entity, pc.Entity]; ribbons: pc.Entity[]; motes: pc.Entity[]; key: pc.Entity | null; x: number; y: number; side: number; reach: number; tall: number; turn: number; k: number }> = [];
+  /** Each toaster: its lever, the hand of its dial, and the wires that are red while there is toast in. */
+  private racks: Array<{ lever: pc.Entity; hand: pc.Entity; hot: pc.Entity[]; up: number; down: number; k: number }> = [];
+  /** Each cannon: the barrel, which kicks, and the ball in it. */
+  private guns: Array<{ barrel: pc.Entity; ball: pc.Entity; x: number; y: number; ux: number; uy: number; kick: number }> = [];
+  private readonly shots = new Map<number, pc.Entity>();
+  private boxes: Array<{ def: CrateDef; crate: pc.Entity; rope: pc.Entity }> = [];
+  /** Each wall of treacle: the sheet of it, and the drips at its front. */
+  private syrups: Array<{ def: TreacleDef; sheet: pc.Entity; drips: pc.Entity[] }> = [];
+  /** Bales that are stuck to a wall, and have their treacle behind them. */
+  private readonly glued = new Set<number>();
   /** The mice at each bale: pairs of eyes. */
   private readonly eyes = new Map<number, pc.Entity[]>();
   private lookY = 22;
@@ -367,6 +380,8 @@ export class Stage {
       mote: this.paint("mote", new pc.Color(0.8, 0.9, 1), { glow: 0.55 }),
       lampGo: this.paint("lamp-go", new pc.Color(0.3, 0.95, 0.4), { glow: 1.3 }),
       lampStop: this.paint("lamp-stop", new pc.Color(1, 0.3, 0.12), { glow: 1.3 }),
+      treacle: this.paint("treacle", new pc.Color(0.3, 0.12, 0.02), { gloss: 0.95, glow: 0.1, opacity: 0.84 }),
+      tile: this.paint("tile", new pc.Color(0.7, 0.82, 0.9), { gloss: 0.7 }),
     };
   }
 
@@ -464,6 +479,16 @@ export class Stage {
     return root;
   }
 
+  /**
+   * The gold pan a bale sets a machine off from. It is the same tray wherever it is: `at` is the
+   * middle of its top, in the parent's frame.
+   */
+  private tray(parent: pc.Entity, at: Triple, wide: number, fixed = false): void {
+    const m = this.m;
+    this.shape("box", parent, [at[0], at[1] - 0.03, at[2]], [wide, 0.07, 1.15], m.gold, [0, 0, 0], fixed);
+    for (const edge of [-1, 1]) this.shape("box", parent, [at[0] + (edge * wide) / 2, at[1] + 0.02, at[2]], [0.06, 0.16, 1.15], m.gold, [0, 0, 0], fixed);
+  }
+
   private baleShape(parent: pc.Entity, material?: pc.StandardMaterial): pc.Entity {
     const m = this.m;
     const root = this.group("bale", parent);
@@ -527,6 +552,12 @@ export class Stage {
     this.mousers = [];
     this.toggles = [];
     this.blowers = [];
+    this.racks = [];
+    this.guns = [];
+    this.shots.clear();
+    this.boxes = [];
+    this.syrups = [];
+    this.glued.clear();
     this.eyes.clear();
     this.gloom = 0;
     this.blind = false;
@@ -559,6 +590,10 @@ export class Stage {
       this.buildCats(level, here);
       this.buildSwitches(level, here);
       this.buildFans(level, here);
+      this.buildToasters(level, here);
+      this.buildCannons(level, here);
+      this.buildCrates(level, here);
+      this.buildTreacles(level, here);
       this.buildCages(level);
       this.buildPans(level);
       this.buildNest(level, here);
@@ -833,8 +868,7 @@ export class Stage {
       const lever = this.group("lever", this.scene, [pivot.x, pivot.y, 0], [0, 0, -7]);
       const long = pivot.x - (def.pan.x - def.pan.w / 2);
       this.shape("box", lever, [(0.36 - long) / 2, -0.07, 0.52], [long + 0.36, 0.09, 0.1], m.oakDark);
-      this.shape("box", lever, [def.pan.x - pivot.x, -0.03, 0], [def.pan.w, 0.07, 1.15], m.gold);
-      for (const side of [-1, 1]) this.shape("box", lever, [def.pan.x - pivot.x + (side * def.pan.w) / 2, 0.02, 0], [0.06, 0.16, 1.15], m.gold);
+      this.tray(lever, [def.pan.x - pivot.x, 0, 0], def.pan.w);
       this.shape("box", lever, [0.34, -0.3, 0.52], [0.05, 0.5, 0.05], m.iron);
 
       if (here) this.mills.push({ def, wheel, lever, gate, gateY, stream, reach: run, fall, k: 0, drip: 0 });
@@ -893,8 +927,7 @@ export class Stage {
       const lever = this.group("lever", this.scene, [pivot.x, pivot.y, 0], [0, 0, 7]);
       const reach = def.pan.x + def.pan.w / 2 - pivot.x;
       this.shape("box", lever, [(reach - 0.6) / 2, -0.07, 0.56], [reach + 0.6, 0.09, 0.1], m.oakDark);
-      this.shape("box", lever, [def.pan.x - pivot.x, -0.03, 0], [def.pan.w, 0.07, 1.15], m.gold);
-      for (const side of [-1, 1]) this.shape("box", lever, [def.pan.x - pivot.x + (side * def.pan.w) / 2, 0.02, 0], [0.06, 0.16, 1.15], m.gold);
+      this.tray(lever, [def.pan.x - pivot.x, 0, 0], def.pan.w);
       // The shoe and its rod are at the back, out of the way of the slot he comes in by.
       const shoe = this.shape("box", this.scene, [def.x + ring * 0.62, def.y + ring * 0.86, SHOE_Z], [0.5, 0.2, 0.3], m.iron, [0, 0, -36]);
       const end = { x: pivot.x - 0.56, y: pivot.y - 0.02 };
@@ -977,8 +1010,7 @@ export class Stage {
       const lever = this.group("lever", this.scene, [pivot.x, pivot.y, 0], [0, 0, -7]);
       const long = pivot.x - (def.pan.x - def.pan.w / 2);
       this.shape("box", lever, [(0.36 - long) / 2, -0.07, 0.52], [long + 0.36, 0.09, 0.1], m.oakDark);
-      this.shape("box", lever, [def.pan.x - pivot.x, -0.03, 0], [def.pan.w, 0.07, 1.15], m.gold);
-      for (const edge of [-1, 1]) this.shape("box", lever, [def.pan.x - pivot.x + (edge * def.pan.w) / 2, 0.02, 0], [0.06, 0.16, 1.15], m.gold);
+      this.tray(lever, [def.pan.x - pivot.x, 0, 0], def.pan.w);
 
       // What runs out: through the spout, or over the top of the far wall.
       const spout = this.shape("box", this.scene, [face + side * 0.55, def.spout.lip + 0.06, 0], [1.1, 0.12, 1], m.water);
@@ -1065,9 +1097,8 @@ export class Stage {
 
       // The pan, on its two chains.
       const pan = this.group("pan", this.scene, [def.pan.x, def.pan.y, 0]);
-      this.shape("box", pan, [0, -0.03, 0], [def.pan.w, 0.07, 1.15], m.gold);
+      this.tray(pan, [0, 0, 0], def.pan.w);
       for (const edge of [-1, 1]) {
-        this.shape("box", pan, [(edge * def.pan.w) / 2, 0.02, 0], [0.06, 0.16, 1.15], m.gold);
         const lean = Math.atan2(def.pan.w / 2, 1.1);
         this.shape("box", pan, [(edge * def.pan.w) / 4, 0.55, -0.3], [0.04, Math.hypot(def.pan.w / 2, 1.1), 0.04], m.iron, [0, 0, edge * lean * RAD]);
       }
@@ -1120,8 +1151,7 @@ export class Stage {
       // The pan that lets it go, with its arm to the post; and under the post, the chock.
       const post = def.x - def.r - 0.1;
       const pan = this.group("pan", this.scene, [def.pan.x, def.pan.y, 0]);
-      this.shape("box", pan, [0, -0.03, 0], [def.pan.w, 0.07, 1.15], m.gold);
-      for (const edge of [-1, 1]) this.shape("box", pan, [(edge * def.pan.w) / 2, 0.02, 0], [0.06, 0.16, 1.15], m.gold);
+      this.tray(pan, [0, 0, 0], def.pan.w);
       this.shape("box", pan, [(post - def.pan.x) / 2, -0.1, -0.5], [def.pan.x - post, 0.09, 0.1], m.oakDark);
       const foot = run(post) + 0.02;
       this.shape("box", this.scene, [post, (def.pan.y + foot + 0.5) / 2, -0.5], [0.07, def.pan.y - foot - 0.5, 0.07], m.iron, [0, 0, 0], true);
@@ -1291,7 +1321,7 @@ export class Stage {
       crumbs.enabled = false;
       // The gold pan on its bracket, and the cord from it down to the pie.
       const pan = def.pan;
-      this.shape("box", this.scene, [pan.x, pan.y - 0.05, 0], [pan.w, 0.1, 1.3], m.gold, [0, 0, 0], true);
+      this.tray(this.scene, [pan.x, pan.y, 0], pan.w, true);
       this.shape("box", this.scene, [pan.x, pan.y - 0.35, BACK + 0.6], [0.14, 0.5, 1.2], m.iron, [0, 0, 0], true);
       const from = { x: pan.x - pan.w / 2, y: pan.y - 0.1 };
       const to = { x: def.x + def.w / 2 + 0.1, y: def.y + 0.35 };
@@ -1546,7 +1576,175 @@ export class Stage {
       });
       const motes: pc.Entity[] = [];
       for (let index = 0; index < (here ? 12 : 0); index += 1) motes.push(this.shape("box", this.scene, [def.x, def.y, 0.6], [0.34, 0.03, 0.03], m.mote));
-      if (here) this.blowers.push({ blades, lamps, ribbons, motes, x: def.x, y: def.y, side, reach: def.reach, tall: def.tall, turn: 0, k: 1 });
+      let key: pc.Entity | null = null;
+      if (def.pan) {
+        // A clockwork one: it hangs from the ceiling on two rods, its gold pan is on top of it, and its key is in its back.
+        const board = def.x - side * 0.12;
+        for (const z of [-0.74, 0.74]) this.shape("box", this.scene, [board, (level.top + def.y + 0.85) / 2, z], [0.07, level.top - def.y - 0.85, 0.07], m.iron, [0, 0, 0], true);
+        this.shape("box", this.scene, [board, def.y + 0.88, 0], [0.2, 0.08, 1.6], m.iron, [0, 0, 0], true);
+        this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+        this.shape("box", this.scene, [def.pan.x, (def.pan.y + def.y + 0.85) / 2 - 0.03, 0], [0.12, Math.max(0.02, def.pan.y - def.y - 0.92), 0.12], m.iron, [0, 0, 0], true);
+        key = this.group("key", root, [-side * 0.24, 0, 0]);
+        this.shape("cylinder", key, [-side * 0.14, 0, 0], [0.09, 0.3, 0.09], m.gold, [0, 0, 90]);
+        for (const wing of [-1, 1]) this.shape("cylinder", key, [-side * 0.3, wing * 0.2, 0], [0.4, 0.07, 0.4], m.gold, [0, 0, 90]);
+      }
+      if (here) this.blowers.push({ blades, lamps, ribbons, motes, key, x: def.x, y: def.y, side, reach: def.reach, tall: def.tall, turn: 0, k: def.pan ? 0 : 1 });
+    }
+  }
+
+  /**
+   * A toaster, seen in section: two walls, a base with a dial on it, and the wires along the
+   * floor of the slot and up the back of it, which are red while there is toast in. The lever on
+   * its side goes down with the toast and comes up when it pops.
+   */
+  private buildToasters(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.toasters) {
+      const wall = 0.2;
+      const tall = def.rim - def.floor;
+      const root = this.group("toaster", this.scene, [def.x, def.floor, 0]);
+      this.shape("box", root, [0, -0.3, -0.05], [def.w + wall * 2, 0.6, 1.6], m.copper, [0, 0, 0], true);
+      this.shape("box", root, [0, -0.57, -0.05], [def.w + wall * 2 + 0.16, 0.1, 1.7], m.ink, [0, 0, 0], true);
+      for (const side of [-1, 1]) {
+        this.shape("box", root, [side * (def.w / 2 + wall / 2), tall / 2, -0.05], [wall, tall, 1.6], m.copper, [0, 0, 0], true);
+        this.shape("cylinder", root, [side * (def.w / 2 + wall / 2), tall, -0.05], [wall + 0.06, 1.62, wall + 0.06], m.gold, [90, 0, 0], true);
+        this.shape("box", root, [side * 0.55, -0.85, BACK + 0.5], [0.16, 0.5, 0.5], m.oakDark, [0, 0, 0], true);
+      }
+      this.shape("box", root, [0, tall / 2, -0.82], [def.w, tall, 0.06], m.ink, [0, 0, 0], true);
+      const hot: pc.Entity[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        const x = -def.w / 2 + ((index + 0.5) * def.w) / 5;
+        this.shape("box", root, [x, tall / 2, -0.77], [0.05, tall * 0.9, 0.04], m.ember, [0, 0, 0], true);
+        hot.push(this.shape("box", root, [x, tall / 2, -0.76], [0.08, tall * 0.9, 0.05], m.fire));
+      }
+      for (const z of [-0.5, 0, 0.5]) {
+        this.shape("box", root, [0, 0.02, z], [def.w, 0.04, 0.05], m.ember, [0, 0, 0], true);
+        hot.push(this.shape("box", root, [0, 0.025, z], [def.w, 0.05, 0.07], m.fire));
+      }
+      for (const wire of hot) wire.enabled = false;
+      // The lever, in its slot on the front of the base.
+      this.shape("box", root, [0.5, -0.28, 0.76], [0.1, 0.46, 0.03], m.ink, [0, 0, 0], true);
+      const lever = this.group("lever", root, [0.5, -0.12, 0.8]);
+      this.shape("box", lever, [0, 0, 0], [0.3, 0.12, 0.1], m.vermilion);
+      // The dial beside it: its hand goes once round while the toast is in.
+      this.shape("cylinder", root, [-0.3, -0.28, 0.76], [0.46, 0.04, 0.46], m.china, [90, 0, 0], true);
+      this.shape("box", root, [-0.3, -0.09, 0.79], [0.05, 0.08, 0.02], m.vermilion, [0, 0, 0], true);
+      const hand = this.group("hand", root, [-0.3, -0.28, 0.8]);
+      this.shape("box", hand, [0, 0.09, 0], [0.05, 0.2, 0.02], m.ink);
+      this.shape("sphere", hand, [0, 0, 0], [0.09, 0.09, 0.04], m.ink);
+      if (here) this.racks.push({ lever, hand, hot, up: -0.12, down: -0.44, k: 0 });
+    }
+  }
+
+  /**
+   * A cannon, seen in section: two staves banded with gold and a breech plate, straw wadding on
+   * the stave he lies on, a carriage, a slow match, and the gold pan that fires it. The ball is
+   * in it until it has been fired.
+   */
+  private buildCannons(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.cannons) {
+      const length = Math.hypot(def.muzzle.x - def.breech.x, def.muzzle.y - def.breech.y);
+      const ux = (def.muzzle.x - def.breech.x) / length;
+      const uy = (def.muzzle.y - def.breech.y) / length;
+      const turn = Math.atan2(uy, ux) * RAD;
+      const half = def.bore / 2;
+      const thick = 0.25;
+      const mid = (length - 0.4) / 2;
+      // The carriage stands still; the barrel kicks.
+      const carriage = this.group("carriage", this.scene, [def.breech.x, def.breech.y, 0], [0, 0, turn]);
+      this.shape("box", carriage, [mid - 0.1, -half - thick - 0.2, -0.05], [length * 0.85, 0.4, 1.3], m.oak, [0, 0, 0], true);
+      for (const along of [-0.15, 1.0]) {
+        const x = def.breech.x + along;
+        const y = def.breech.y - 1.4 + 0.33;
+        for (const z of [-0.78, 0.78]) {
+          this.shape("cylinder", this.scene, [x, y, z], [0.66, 0.12, 0.66], m.oakDark, [90, 0, 0], true);
+          this.shape("cylinder", this.scene, [x, y, z + Math.sign(z) * 0.05], [0.2, 0.08, 0.2], m.iron, [90, 0, 0], true);
+        }
+      }
+      const barrel = this.group("cannon", this.scene, [def.breech.x, def.breech.y, 0], [0, 0, turn]);
+      for (const side of [-1, 1]) {
+        this.shape("box", barrel, [mid, side * (half + thick / 2), -0.05], [length + 0.4, thick, 1.6], m.iron);
+        for (const along of [-0.3, length * 0.45, length - 0.1]) this.shape("box", barrel, [along, side * (half + thick / 2), -0.05], [0.14, thick + 0.08, 1.66], m.gold);
+      }
+      this.shape("box", barrel, [-0.4 - thick / 2, 0, -0.05], [thick, def.bore + thick * 2, 1.6], m.iron);
+      this.shape("sphere", barrel, [-0.4 - thick - 0.16, 0, -0.05], [0.46, 0.46, 0.46], m.gold);
+      this.shape("box", barrel, [mid, 0, -0.84], [length + 0.4, def.bore, 0.06], m.ink);
+      this.shape("box", barrel, [mid, -half + 0.04, -0.05], [length + 0.3, 0.08, 1.4], m.hay);
+      this.shape("box", barrel, [-0.4 + 0.04, 0, -0.05], [0.08, def.bore - 0.1, 1.4], m.hay);
+      const ball = this.shape("sphere", barrel, [0.02, -half + BALL_R + 0.08, 0], [BALL_R * 2, BALL_R * 2, BALL_R * 2], m.iron);
+      // The pan, on a bracket from the wall; the rod down from it to the touch-hole; and the match.
+      const wallAt = def.pan.x < (level.left + level.right) / 2 ? level.left : level.right;
+      this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+      this.shape("box", this.scene, [(wallAt + def.pan.x) / 2, def.pan.y - 0.1, -0.5], [Math.abs(def.pan.x - wallAt), 0.09, 0.1], m.oakDark, [0, 0, 0], true);
+      const touch = { x: def.breech.x - uy * (half + thick), y: def.breech.y + ux * (half + thick) };
+      this.shape("box", this.scene, [touch.x, (touch.y + def.pan.y) / 2, -0.5], [0.07, def.pan.y - touch.y - 0.1, 0.07], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [touch.x, touch.y + 0.12, -0.25], [0.07, 0.07, 0.5], m.iron, [0, 0, 0], true);
+      this.flames.push(this.shape("cone", this.scene, [touch.x, touch.y + 0.2, 0.1], [0.2, 0.3, 0.1], m.fire));
+      ball.enabled = true;
+      if (here) this.guns.push({ barrel, ball, x: def.breech.x, y: def.breech.y, ux, uy, kick: 0 });
+    }
+  }
+
+  /** A crate of bales on a rope: slats with straw showing between them. */
+  private buildCrates(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.crates) {
+      const size = def.half * 2;
+      const rope = this.shape("box", this.scene, [def.x, (def.rope + def.y + def.half) / 2, -0.05], [0.07, def.rope - def.y - def.half, 0.07], m.canvas);
+      const crate = this.group("crate", this.scene, [def.x, def.y, -0.05]);
+      this.shape("box", crate, [0, 0, 0], [size - 0.14, size - 0.14, 1.06], m.hay);
+      for (const z of [-0.56, 0.56]) {
+        for (const row of [-1, 0, 1]) this.shape("box", crate, [0, row * (size / 2 - 0.13), z], [size, 0.17, 0.06], m.oak);
+        for (const side of [-1, 1]) this.shape("box", crate, [side * (size / 2 - 0.05), 0, z + Math.sign(z) * 0.02], [0.1, size, 0.08], m.oakDark);
+      }
+      for (const end of [-1, 1]) this.shape("box", crate, [0, end * (size / 2 - 0.03), 0], [size, 0.07, 1.18], m.oak);
+      this.shape("box", crate, [0, size / 2 + 0.07, 0], [0.26, 0.14, 0.12], m.iron);
+      // Stalks out of the top of it.
+      for (let index = 0; index < 7; index += 1) this.shape("box", crate, [-size / 2 + 0.12 + index * 0.14, size / 2 + 0.1, 0.3 - (index % 3) * 0.3], [0.035, 0.22, 0.035], index % 2 ? m.hay : m.hayDark, [0, 0, (index % 5) * 14 - 28]);
+      if (here) this.boxes.push({ def, crate, rope });
+    }
+  }
+
+  /**
+   * A wall of tiles with treacle to run down it: the tiles are the places a bale can be stuck, in
+   * two colours so that they can be counted; a copper trough along the top; and the treacle, a
+   * dark sheet with drips at its front, which is as far down as a bale will stick.
+   */
+  private buildTreacles(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.treacles) {
+      const wide = def.x1 - def.x0;
+      const tall = def.y1 - def.y0;
+      const midX = (def.x0 + def.x1) / 2;
+      const z = BACK + 0.03;
+      this.shape("box", this.scene, [midX, (def.y0 + def.y1) / 2, z], [wide + 0.14, tall + 0.14, 0.05], m.stoneDark, [0, 0, 0], true);
+      const cell = { w: wide / def.cols, h: tall / def.rows };
+      for (let col = 0; col < def.cols; col += 1) {
+        for (let row = 0; row < def.rows; row += 1) {
+          this.shape("box", this.scene, [def.x0 + (col + 0.5) * cell.w, def.y1 - (row + 0.5) * cell.h, z + 0.02], [cell.w - 0.06, cell.h - 0.06, 0.05], (col + row) % 2 ? m.tile : m.china, [0, 0, 0], true);
+        }
+      }
+      this.shape("box", this.scene, [midX, def.y1 + 0.24, BACK + 0.24], [wide + 0.3, 0.34, 0.44], m.copper, [0, 0, 0], true);
+      this.shape("box", this.scene, [midX, def.y1 + 0.42, BACK + 0.24], [wide + 0.36, 0.06, 0.5], m.gold, [0, 0, 0], true);
+      this.shape("box", this.scene, [midX, def.y1 + 0.4, BACK + 0.24], [wide + 0.2, 0.06, 0.36], m.treacle, [0, 0, 0], true);
+      const sheet = this.shape("box", this.scene, [midX, def.y1, z + 0.06], [wide - 0.04, 0.02, 0.05], m.treacle);
+      const drips: pc.Entity[] = [];
+      for (let index = 0; index < def.cols * 2; index += 1) {
+        drips.push(this.shape("sphere", this.scene, [def.x0 + ((index + 0.5) * wide) / (def.cols * 2), def.y1, z + 0.07], [0.2, 0.34, 0.06], m.treacle));
+      }
+      // Jars along the back of the cupboard's shelf: it is a stillroom.
+      for (const block of level.blocks) {
+        if (block.look !== "wood" || block.w < 2) continue;
+        for (let index = 0; index < 4; index += 1) {
+          const along = -block.w / 2 + 0.45 + index * 0.58;
+          const x = block.x + Math.cos(block.turn) * along;
+          const y = block.y + Math.sin(block.turn) * along + block.h / 2;
+          this.shape("cylinder", this.scene, [x, y + 0.3, BACK + 0.45], [0.4, 0.56, 0.4], [m.jellyRed, m.gold, m.jellyPlum, m.jellyGreen][index]!, [0, 0, 0], true);
+          this.shape("cylinder", this.scene, [x, y + 0.61, BACK + 0.45], [0.44, 0.08, 0.44], m.canvas, [0, 0, 0], true);
+        }
+      }
+      if (here) this.syrups.push({ def, sheet, drips });
     }
   }
 
@@ -1895,6 +2093,7 @@ export class Stage {
       fan.k += ((state.choked ? 0 : 1) - fan.k) * Math.min(1, dt * 6);
       fan.turn += dt * 900 * fan.k;
       fan.blades.setLocalEulerAngles(fan.turn % 360, 0, 0);
+      fan.key?.setLocalEulerAngles((fan.turn * 0.12) % 360, 0, 0);
       fan.lamps[0].enabled = !state.choked;
       fan.lamps[1].enabled = state.choked;
       const beat = 1 + Math.sin(this.clock * 7) * 0.06;
@@ -1911,6 +2110,64 @@ export class Stage {
       });
     });
 
+    game.toasters.forEach((state, index) => {
+      const rack = this.racks[index];
+      if (!rack) return;
+      const down = state.left >= 0;
+      rack.k += ((down ? 1 : 0) - rack.k) * Math.min(1, dt * (down ? 12 : 30));
+      const at = rack.lever.getLocalPosition();
+      rack.lever.setLocalPosition(at.x, rack.up + (rack.down - rack.up) * rack.k, at.z);
+      rack.hand.setLocalEulerAngles(0, 0, down ? -360 * (1 - state.left / POP) : 0);
+      const glow = down && Math.sin(this.clock * 20) > -0.6;
+      for (const wire of rack.hot) wire.enabled = glow;
+    });
+    game.cannons.forEach((state, index) => {
+      const gun = this.guns[index];
+      if (!gun) return;
+      gun.ball.enabled = state.ball;
+      gun.kick = Math.max(0, gun.kick - dt * 1.1);
+      gun.barrel.setLocalPosition(gun.x - gun.ux * gun.kick, gun.y - gun.uy * gun.kick, 0);
+    });
+    const flying = new Set<number>();
+    for (const ball of game.balls) {
+      flying.add(ball.id);
+      let entity = this.shots.get(ball.id);
+      if (!entity) {
+        entity = this.shape("sphere", this.scene, [ball.x, ball.y, 0], [BALL_R * 2, BALL_R * 2, BALL_R * 2], this.m.iron);
+        this.shots.set(ball.id, entity);
+      }
+      entity.setLocalPosition(ball.x, ball.y, 0);
+      if (Math.floor(this.clock * 40) % 2 === 0) this.puff([ball.x, ball.y, 0.3], this.m.steam, 0.34, 0.45, [0, 0.4, 0]);
+    }
+    for (const [id, entity] of this.shots) {
+      if (flying.has(id)) continue;
+      entity.destroy();
+      this.shots.delete(id);
+    }
+    game.crates.forEach((state, index) => {
+      const box = this.boxes[index];
+      if (!box) return;
+      box.crate.enabled = state.whole;
+      // What is left of the rope swings.
+      const length = state.whole ? box.def.rope - box.def.y - box.def.half : 0.7;
+      box.rope.setLocalScale(0.07, length, 0.07);
+      box.rope.setLocalPosition(box.def.x, box.def.rope - length / 2, -0.05);
+    });
+    game.treacles.forEach((state, index) => {
+      const syrup = this.syrups[index];
+      if (!syrup) return;
+      const { def } = syrup;
+      const run = Math.max(0.02, def.y1 - state.front);
+      syrup.sheet.setLocalScale(def.x1 - def.x0 - 0.04, run, 0.05);
+      syrup.sheet.setLocalPosition((def.x0 + def.x1) / 2, def.y1 - run / 2, BACK + 0.09);
+      const moving = state.front > def.y0 + 0.01;
+      syrup.drips.forEach((drip, each) => {
+        const long = moving ? 0.22 + 0.16 * Math.abs(Math.sin(this.clock * 1.7 + each * 1.9)) : 0.12;
+        drip.setLocalScale(0.2, long * 2, 0.06);
+        drip.setLocalPosition(def.x0 + ((each + 0.5) * (def.x1 - def.x0)) / syrup.drips.length, state.front - long * 0.4, BACK + 0.1);
+      });
+    });
+
     const live = new Set<number>();
     for (const bale of game.bales) {
       live.add(bale.id);
@@ -1921,6 +2178,12 @@ export class Stage {
       }
       entity.setLocalPosition(bale.x, bale.y, 0);
       entity.setLocalEulerAngles(0, 0, bale.turn * RAD);
+      if (bale.stuck && !this.glued.has(bale.id)) {
+        // What holds it to the wall: treacle behind it, and a run of it down its face.
+        this.glued.add(bale.id);
+        this.shape("box", entity, [0, 0, (BACK - 0.45) / 2 + 0.05], [BALE_W * 0.86, BALE_H * 0.8, -0.45 - BACK], this.m.treacle);
+        for (const along of [-0.5, 0.1, 0.55]) this.shape("sphere", entity, [along, BALE_H / 2 - 0.02, 0.2 - along * 0.3], [0.34, 0.1, 0.5], this.m.treacle);
+      }
       // The mice: one pair of eyes as soon as it is down, then more, and all of them at it at the end.
       const pairs = bale.gnawed > 0 || dark ? Math.min(MICE.length, 1 + Math.floor(bale.gnawed * MICE.length)) : 0;
       let mice = this.eyes.get(bale.id);
@@ -1959,6 +2222,7 @@ export class Stage {
       this.bales.delete(id);
       this.chars.delete(id);
       this.eyes.delete(id);
+      this.glued.delete(id);
     }
 
     // Bales on their way in come from the audience's side of the missing wall.
@@ -2610,10 +2874,51 @@ export class Stage {
         this.burst(event.x, event.y, m.hayLit, 7, 0.16, 2.2);
         break;
       case "fan":
-        if (!event.on) {
+        if (event.wound) {
+          // Clockwork: the bale on its pan is what it runs on, and is gone when it has run down.
+          const pan = game.level.fans.find((fan) => fan.x === event.x && fan.y === event.y)?.pan;
+          if (pan && !event.on) this.burst(pan.x, pan.y + 0.3, m.hay, 10, 0.22, 3);
+          if (event.on) this.shake = Math.max(this.shake, 0.15);
+        } else if (!event.on) {
           this.burst(event.x - 0.6, event.y, game.dark ? m.hayLit : m.hay, 12, 0.22, 4);
           this.shake = Math.max(this.shake, 0.2);
         }
+        break;
+      case "lever":
+        this.burst(event.x, event.y, m.dust, 4, 0.16, 1.2);
+        break;
+      case "pop":
+        this.burst(event.x, event.y, m.crust, 12, 0.26, 5);
+        this.burst(event.x, event.y, m.char, 6, 0.14, 4);
+        this.burst(event.x, event.y, m.ember, 6, 0.12, 5.5);
+        this.shake = Math.max(this.shake, event.took ? 0.5 : 0.3);
+        break;
+      case "shot": {
+        for (let index = 0; index < 12; index += 1) {
+          this.puff([event.x, event.y, 0.3], index % 3 ? m.steam : m.fire, 0.5 + (index % 4) * 0.2, 0.5 + (index % 3) * 0.25, [2.5 + (index % 5) * 0.9, 0.6 + ((index * 3) % 5) * 0.5, ((index % 3) - 1) * 1.1]);
+        }
+        const gun = this.guns[0];
+        if (gun) gun.kick = 0.4;
+        this.shake = Math.max(this.shake, 0.85);
+        break;
+      }
+      case "crate":
+        this.burst(event.x, event.y, m.oak, 14, 0.2, 6);
+        this.burst(event.x, event.y, m.oakDark, 8, 0.14, 7);
+        this.burst(event.x, event.y, m.hay, 18, 0.44, 5);
+        this.shake = Math.max(this.shake, 0.5);
+        break;
+      case "holed":
+        this.burst(event.x, event.y, m.hay, 14, 0.36, 5.5);
+        this.burst(event.x, event.y, m.hayDark, 8, 0.26, 4);
+        break;
+      case "thud":
+        this.burst(event.x, event.y, m.dust, 10, 0.3, 3.5);
+        this.burst(event.x, event.y, m.stoneDark, 6, 0.14, 4.5);
+        this.shake = Math.max(this.shake, 0.4);
+        break;
+      case "stuck":
+        this.burst(event.x, event.y, m.treacle, 9, 0.2, 2.6);
         break;
       case "pounce":
         this.burst(event.x, event.y + 0.3, m.dust, 10, 0.3, 4);
