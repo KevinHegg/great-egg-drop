@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, roosted, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
+import { shareText, tally } from "../src/share-card";
 import { CUSHION, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
@@ -1832,6 +1833,17 @@ test("egg run: an egg that gets to the roost gilded is an egg more, and the hen 
   assert.equal(count(events, "gilt"), 1);
   // More eggs than he set out with are scored like any others.
   assert.equal(runScore(15, RUN_EGGS + 2, 0), 15 * RUN_POINTS.room + (RUN_EGGS + 2) * RUN_POINTS.egg);
+});
+
+test("share cards: a challenge says the whole of a house got through, or how far a run got; and the address comes last", () => {
+  const link = "example.org/game";
+  assert.equal(tally({ kind: "challenge", link, score: 3325, rooms: 15, eggs: 17, bales: 5 }), "All 15 rooms · 17 eggs left · 5 bales left");
+  assert.equal(tally({ kind: "challenge", link, score: 1625, rooms: 15, eggs: 1, bales: 1 }), "All 15 rooms · 1 egg left · 1 bale left");
+  assert.equal(tally({ kind: "challenge", link, score: 900, rooms: 9 }), "9 of 15 rooms got through");
+  const words = shareText({ kind: "challenge", link, score: 3325, rooms: 15, eggs: 17, bales: 5 }, "https://example.org/game/");
+  assert.match(words, /^I scored 3,325 on the Great Egg Run/);
+  assert.ok(words.endsWith(" https://example.org/game/"), "the address is the last thing in it");
+  assert.ok(shareText({ kind: "invite", link }, "https://example.org/game/").endsWith(" https://example.org/game/"));
 });
 
 test("egg run: the next egg is whole and ungilded, and has the cart as it was at the top of the room", () => {

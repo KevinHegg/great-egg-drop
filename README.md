@@ -238,6 +238,30 @@ one thing more in them, and nothing else is new:
 Played without a fault the house costs thirteen bales more than its hampers give back, and
 four more buy all four pails.
 
+## Sharing
+
+Two animated cards can be sent from the game, each with a line of words under it that ends in
+the game's address:
+
+- **The invitation** ("Share the game" on the front card, "Share" on the map): the King tips
+  off the larder shelf, a bale lands on the ledge, and he comes down in it.
+- **The challenge** ("Share score", beside "Run again" on the card that ends a Great Egg Run
+  that scored): he rolls into the Empress Hen's nest, under "Beat 3,325" and what the run got.
+
+A card is a GIF of about 150 to 220 KB. Each shows one small scene with a camera that does
+not move, so a frame keeps only what is different from the one before. The first frame is
+drawn on the player's phone, with their score and the address the game is being played at
+(`src/share-card.ts`, `src/share.ts`); the frames that move are made beforehand and kept in
+`public/share/`. To make them again, after a change to a room or to the cards:
+
+```bash
+npm run dev                      # in one terminal
+npm run share:cards              # in another: plays the scenes in headless Chrome
+```
+
+`public/share/card.png` is the still a pasted link is shown with; the address in the
+`og:` tags of `index.html` has to be changed by hand if the game moves.
+
 ## Development
 
 ```bash

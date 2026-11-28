@@ -6,6 +6,15 @@
     <meta name="theme-color" content="#33261f" />
     <meta name="description" content="The Egg King falls through the Queen's kitchen. All you can do is throw straw." />
     <title>The Great Egg Drop</title>
+    <!-- What a pasted link is shown with. The address is written out whole: a preview is fetched by someone else's server. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="The Great Egg Drop" />
+    <meta property="og:description" content="The Egg King falls through the Queen's kitchen. All you can do is throw straw." />
+    <meta property="og:url" content="https://kevinhegg.github.io/great-egg-drop/" />
+    <meta property="og:image" content="https://kevinhegg.github.io/great-egg-drop/share/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -35,7 +44,7 @@
         <button type="button" class="sound" title="Sound" aria-label="Sound">♪</button>
         <button type="button" class="map" title="Map of the house" aria-label="Map of the house"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h10v13H3z M3 5.8h10 M3 10.2h10" fill="none" stroke="currentColor" stroke-width="1.6" /><ellipse cx="8" cy="3.7" rx="1.1" ry="1.4" fill="currentColor" /></svg></button>
         <p class="eyebrow">Fifteen rooms of the kitchen</p>
-        <h1>The Great Egg Drop</h1>
+        <h1>The Great<br />Egg Drop</h1>
         <p class="story">The Queen wants an omelette. The Egg King wants his mother.</p>
         <p class="story small">He falls through her kitchen by himself. All you can do is throw straw: <b>tap, and a bale lands there a moment later.</b> Straw is soft. Nothing else in a kitchen is. And keep him moving: if he stops, the Queen's hook comes down for him.</p>
         <p class="story small">A hen keeps a roost at the bottom of each room. Once he is on it he is safe, and a fall further down only sends him back that far.</p>
@@ -45,7 +54,7 @@
         <button type="button" class="second" id="one">The Great Egg Run</button>
         <p class="note" id="one-shut" hidden></p>
         <p class="note" id="one-how">15 eggs and a cart of straw. <b>100</b> a room. At the bottom: <b>100</b> an egg left, <b>25</b> a bale left.</p>
-        <p class="older">Earlier games: <a href="streets/">the six streets</a> &middot; <a href="gauntlet/">the gauntlet</a></p>
+        <p class="older"><button type="button" class="link" id="share-game">Share the game</button> &middot; Earlier: <a href="streets/">six streets</a> &middot; <a href="gauntlet/">gauntlet</a></p>
       </section>
 
       <section id="result" class="card" hidden>
@@ -57,7 +66,10 @@
         <p class="story" id="result-line"></p>
         <ul id="result-stats"></ul>
         <p class="note" id="result-note" hidden></p>
-        <button type="button" class="primary" id="again">Go again</button>
+        <div class="pair">
+          <button type="button" class="share" id="share-score" hidden>Share score</button>
+          <button type="button" class="primary" id="again">Go again</button>
+        </div>
         <button type="button" class="second" id="other" hidden></button>
       </section>
 
@@ -67,6 +79,7 @@
         <div id="floors"></div>
         <div id="map-ends">
           <button type="button" id="map-back">Back</button>
+          <button type="button" class="share" id="map-share">Share</button>
           <button type="button" id="map-quit" hidden>Give up</button>
         </div>
       </section>

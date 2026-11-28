@@ -347,6 +347,30 @@ them in passing; they are kept as they were on purpose.
       had already a score or a run under way, and `?run` opens it for good (the testing way
       in). The reason, for when the leaderboard comes: a score from someone who has never
       seen the rooms means nothing, so the gate stays even if friends cannot post at once.
+    - Share cards (asked for: "one an invitation to play the game and two when you finish
+      the great egg run a share to challenge someone to beat your score", "a share card with
+      some visuals and if it's your score with your score and then under it directly under it
+      a link to the game itself"; the user has "had some luck with animated GIFs"). The first
+      mockups were whole rooms with a following camera and came to 1.5 to 2 MB: "quite
+      large ... think about synecdoche". So each card is one small scene with a still camera.
+      - How it is put together is in the head of `src/share.ts`. The rule that keeps it right:
+        frames after the first touch nothing outside the card's window (`share-build.ts`
+        forces that), because what is written round the window is drawn on the phone and is
+        not what the builder wrote there. A canvas also draws its letters slightly differently
+        the first time, which is why the builder draws one frame and throws it away.
+      - `share-build.ts` is not in the game's bundle; nothing may import it but the script.
+        It needs the window 1000 by 1100: at that shape the whole room is in view and the
+        camera does not move. Its crops are in that window's pixels and want redoing if a
+        room's furniture moves.
+      - A phone opens its share sheet only just after a tap, so cards are made ahead of time
+        (`warm()`): the invitation when the front card or the map is up, the score when a run
+        ends. A sheet refused once says "Tap to send"; refused again, the card is saved and
+        the words copied.
+      - Not done, and raised with the user: a challenge link does not open the Great Egg Run
+        for whoever follows it (the run is still locked until the house is finished), and it
+        carries no score for the game to show.
+      - Sharing has been tried only against a stand-in share sheet in headless Chrome, never
+        on a real iPhone.
     - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since
       a name that wraps ("The Breakfast Room") made the bar taller and the brief was cut off.
   - Asked for next, and not built: a leaderboard, and five-character handles.

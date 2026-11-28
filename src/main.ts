@@ -3,6 +3,7 @@ import { Sound } from "./audio";
 import { Stage } from "./render/stage";
 import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
+import { gameLink, prepare, share, type CardSpec } from "./share";
 
 const STORAGE_KEY = "eggscape:kitchen:v2";
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -442,6 +443,7 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
+  warm(inviteCard());
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
   one.disabled = !saved.runOpen;
@@ -1204,6 +1206,47 @@ function drawStats(stats: Array<[string, string]>, note = ""): void {
   );
 }
 
+// ------------------------------------------------------------------ sharing
+
+const inviteCard = (): CardSpec => ({ kind: "invite", link: gameLink() });
+/** The score card of the run that has just ended, while its card is up. */
+let scoreCard: CardSpec | null = null;
+
+/** Have a share card made before it is asked for: a phone opens its share sheet only just after a tap. */
+function warm(spec: CardSpec): void {
+  setTimeout(() => void prepare(spec).catch(() => undefined), 800);
+}
+
+/** The button that shares a score is there only on the card that ends a run, and only for a run that scored. */
+function offerScore(spec: CardSpec | null): void {
+  scoreCard = spec;
+  const button = $("share-score");
+  button.hidden = spec === null;
+  button.textContent = "Share score";
+  if (spec) warm(spec);
+}
+
+/** Share a card from a button, and say on the button how it went. */
+async function send(button: HTMLButtonElement, spec: CardSpec, label: string): Promise<void> {
+  sound.unlock();
+  if (button.dataset.busy) return;
+  button.dataset.busy = "yes";
+  // A browser that would not open its share sheet for a card that was ready is not going to:
+  // the card is saved and the words copied instead.
+  const how = await share(spec, button.dataset.refused === "yes");
+  delete button.dataset.busy;
+  // The card was not ready when it was asked for, and the phone will not open its sheet so
+  // long after the tap: it is ready now, and another tap sends it.
+  if (how === "again") {
+    button.dataset.refused = "yes";
+    button.textContent = "Tap to send";
+    return;
+  }
+  delete button.dataset.refused;
+  button.textContent = how === "saved" ? "Saved, link copied" : how === "failed" ? "Could not share" : label;
+  if (how === "saved" || how === "failed") setTimeout(() => (button.textContent = label), 2600);
+}
+
 /** Put the card up; and if he is home, look low enough to see him on the nest above it. */
 function raise(current: Game): void {
   const last = room === LEVELS.length - 1;
@@ -1236,6 +1279,8 @@ function runOver(title: string, line: string, rooms: number, eggs: number, bales
   saved.score = Math.max(saved.score, score);
   saved.eggRun = null;
   save();
+  // A run that scored can be sent to someone to beat.
+  offerScore(score > 0 ? { kind: "challenge", link: gameLink(), score, rooms, eggs: done ? eggs : 0, bales: done ? bales : 0 } : null);
   $("result-stars").hidden = true;
   $("result-eyebrow").textContent = "The Great Egg Run";
   $("result-title").textContent = title;
@@ -1310,6 +1355,7 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
 
 function showResult(current: Game): void {
   resultShown = true;
+  offerScore(null);
   const last = room === LEVELS.length - 1;
   const home = current.phase === "home";
   if (run) {
@@ -1581,6 +1627,7 @@ function drawMap(): void {
 
 function openMap(): void {
   sound.unlock();
+  warm(inviteCard());
   drawMap();
   const live = run && saved.eggRun ? run : null;
   $("map-eyebrow").textContent = live ? `The Great Egg Run · ${some(live.eggs, "egg")} · ${some(live.carry.bales, "bale")}` : "Fifteen rooms, one under another";
@@ -1645,6 +1692,11 @@ $("other").addEventListener("click", () => act($("other").dataset.does));
 for (const button of Array.from(document.querySelectorAll("button.sound"))) button.addEventListener("click", toggleSound);
 for (const button of Array.from(document.querySelectorAll("button.map"))) button.addEventListener("click", openMap);
 $("map-back").addEventListener("click", closeMap);
+$("share-game").addEventListener("click", () => void send($("share-game") as HTMLButtonElement, inviteCard(), "Share the game"));
+$("map-share").addEventListener("click", () => void send($("map-share") as HTMLButtonElement, inviteCard(), "Share"));
+$("share-score").addEventListener("click", () => {
+  if (scoreCard) void send($("share-score") as HTMLButtonElement, scoreCard, "Share score");
+});
 /** Giving a run up takes two taps: the first asks, and the asking lapses after a few seconds. */
 let quitArmed = 0;
 $("map-quit").addEventListener("click", () => {

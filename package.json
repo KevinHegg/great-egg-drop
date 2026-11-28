@@ -8,11 +8,13 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "build": "vite build",
+    "share:cards": "node scripts/share-cards.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4180",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "^0.18.2",
+    "gifenc": "^1.0.3",
     "playcanvas": "^2.21.3"
   },
   "devDependencies": {
