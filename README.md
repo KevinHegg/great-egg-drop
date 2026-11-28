@@ -207,22 +207,30 @@ Back there is **Give up** (two taps), which ends the run there and scores the ro
 through.
 
 - **Score.** A hundred for every room got through. At the bottom of the house, a hundred for
-  every egg not lost and ten for every bale still on the cart: 3,000 and the straw at most.
-  A house got through always beats one that was not.
+  every egg left and ten for every bale still on the cart. A house got through always beats
+  one that was not. The game says so in three places: under the button on the front card, on
+  the card for a lost egg (what the run is worth so far, and what the bottom adds), and line
+  by line on the last card.
+- **More eggs.** An egg that gets to a roost still gilded is another egg in the basket; the
+  hen keeps the gold. There are two sieves, so a run can end with seventeen.
 
-Every room is the room it was, and he goes through it the way he always did. Six of them have
+Every room is the room it was, and he goes through it the way he always did. Seven of them have
 one thing more in them, and nothing else is new:
 
-- **A hamper on a rope** (the Scullery, the Bakehouse) hangs where he is thrown through the
-  air. He goes through it without feeling it, and the three bales in it are yours. The Gun
+- **A hamper of straw** (the Scullery, the Bakehouse, the Breakfast Room) hangs on a rope
+  where he is thrown through the air, with its three bales standing in the top of it. He goes
+  through it without feeling it, and the three bales are yours: the count in the corner
+  swells, and says "+3 bales from the hamper". The Gun
   Room's crate is still a crate, and still wants a cannon ball.
 - **The gilder's sieve** (the Mill, the Pantry) is a hoop of gold leaf on an arm out of the
   wall, with a gold pan for a lid. A bale on the pan and it sheds; under it he is gilded, and
-  the gilt takes his next knock, of any size, and is gone.
+  the gilt takes his next knock, of any size, and is gone. Gilt he still has on the roost is
+  an egg more.
 - **A pail of limewash** (the Cistern, the Granary) is the same thing in white: a bale on its
   pan and it pours, and under it one crack is mended.
 
-Played without a fault the house costs sixteen bales, and four more buy all four pails.
+Played without a fault the house costs thirteen bales more than its hampers give back, and
+four more buy all four pails.
 
 ## Development
 

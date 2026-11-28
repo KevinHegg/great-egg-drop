@@ -305,11 +305,33 @@ them in passing; they are kept as they were on purpose.
     carded. A run given up scores its rooms and nothing else. My addition, not asked for: in
     a live run the map's rooms are look-only (`#floors.looking`), because a tap on one used
     to drop the run without a word.
+  - Then: "The scoring is a little opaque. Maybe there should be an explanation somewhere";
+    "when the golden egg comes to rest successfully in its nest with its mother hen, add +1
+    to the number of eggs available, then it's possible to end with more than 15 eggs, which
+    is fine"; and of the hampers, "not quite sure how the extra hay bale thing works. Might
+    want to add one more of those somewhere and make it a little clearer how you get the
+    extra bales".
+    - Scoring is said where there is time to read it and never as a card of its own: small
+      print under the front-card button, a row and a note on the lost-egg card (`HOW_BOTTOM`),
+      a note on a run that ended short (`HOW_LOST`), and `× 100` / `× 10` in the last card's
+      rows.
+    - `roosted(carry)`: gilt at a roost is one more egg, and the hen keeps the gold (my
+      choice: otherwise one gilding would pay at every roost below it). The egg is added at
+      the `home` event, so the count in the corner swells while he is still on the nest;
+      `descend()` only strips the gilt. Both sieves can be kept to the roost by the scripted
+      player (there is a test), so seventeen is the most.
+    - Third hamper: the Breakfast Room, at the top of the toaster's throw. Hampers now show
+      their bales (a small banded bale in the top for each one held), the brief says "the 3
+      bales in it go on your cart", the toast is "+3 bales from the hamper" and the bale
+      count swells (`#bales.up`). With three hampers a faultless house ends with nine bales
+      (five if all four pails are bought); `RUN_STOCK` is still 22 and may want lowering.
+    - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since
+      a name that wraps ("The Breakfast Room") made the bar taller and the brief was cut off.
   - Asked for next, and not built: a leaderboard, and five-character handles.
   - The user's two conditions when they said to build it: "The rooms need to be recognizable
     to players who have gone through them in normal mode. Too many new complications may
     muddle the game play." So `RUN_LEVELS` is `LEVELS` with `RUN_EXTRAS` added and nothing
-    moved; at most one extra to a room, six in the house; and only two new things.
+    moved; at most one extra to a room, seven in the house; and only two new things.
   - A search of some 250 variations of each plan found that a room has one way through it.
     So an extra cannot ask for a different route: it sits on the line he takes anyway.
   - A hamper is a `CrateDef` with `wicker`: no collider at all, opened by him passing through

@@ -2605,6 +2605,8 @@ const RUN_EXTRAS: Record<string, Extras> = {
   pantry: { pails: [{ pours: "gold", x: -1.2, y: 24.9, w: 1.2, drop: 2.6 }] },
   // Over the bottom floor, before the hole.
   granary: { pails: [{ pours: "lime", x: -0.4, y: 23.9, w: 1.2, drop: 2.8 }] },
+  // At the top of the toaster's throw, before the fan has him.
+  breakfast: { crates: [{ x: -1.5, y: 28.5, half: 0.45, bales: 3, rope: 31, wicker: true }] },
 };
 
 /**
@@ -2614,6 +2616,15 @@ const RUN_EXTRAS: Record<string, Extras> = {
  */
 export function toppedUp(carry: Carry, level: LevelDef): Carry {
   return { ...carry, bales: Math.max(carry.bales, level.bales) };
+}
+
+/**
+ * What a roost does to what he came on to it with. An egg that gets to the hen still gilded is
+ * worth another egg in the basket; she keeps the gold, so it is to be earned again in the next
+ * room that has a sieve, and a run can end with more eggs than it began with.
+ */
+export function roosted(carry: Carry): { carry: Carry; eggs: number } {
+  return { carry: { ...carry, gilt: false }, eggs: carry.gilt ? 1 : 0 };
 }
 
 /** The next egg, when one is lost: whole and ungilded, at the top of the same room, with the cart as it was there. */

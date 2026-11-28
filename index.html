@@ -22,8 +22,8 @@
           <div id="bales" title="Bales left to throw"></div>
         </div>
         <div id="toast" aria-live="polite"></div>
-        <p id="brief" hidden></p>
         <div id="ready" hidden>
+          <div id="brief" hidden></div>
           <button type="button" class="sound" title="Sound" aria-label="Sound">♪</button>
           <button type="button" class="map" title="Map of the house" aria-label="Map of the house"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h10v13H3z M3 5.8h10 M3 10.2h10" fill="none" stroke="currentColor" stroke-width="1.6" /><ellipse cx="8" cy="3.7" rx="1.1" ry="1.4" fill="currentColor" /></svg></button>
           <p><b id="ready-name"></b><span id="ready-sub"></span></p>
@@ -43,6 +43,7 @@
         <button type="button" class="primary" id="go">Into the kitchen</button>
         <button type="button" class="second" id="resume" hidden></button>
         <button type="button" class="second" id="one">The Great Egg Run</button>
+        <p class="note">15 eggs and a cart of straw. <b>100</b> a room. At the bottom: <b>100</b> an egg left, <b>10</b> a bale left.</p>
         <p class="older">Earlier games: <a href="streets/">the six streets</a> &middot; <a href="gauntlet/">the gauntlet</a></p>
       </section>
 
@@ -54,6 +55,7 @@
         <div id="result-stars"></div>
         <p class="story" id="result-line"></p>
         <ul id="result-stats"></ul>
+        <p class="note" id="result-note" hidden></p>
         <button type="button" class="primary" id="again">Go again</button>
         <button type="button" class="second" id="other" hidden></button>
       </section>

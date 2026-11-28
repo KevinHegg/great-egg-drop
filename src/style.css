@@ -226,8 +226,9 @@ button.sound.off {
 /* What is said while he sits ready, for as long as he sits: there is time to read it. */
 #brief {
   position: absolute;
+  /* It stands on the bar that waits for him, however tall the room's name has made that. */
   left: 50%;
-  bottom: calc(96px + var(--safe-bottom));
+  bottom: calc(100% + 12px);
   transform: translateX(-50%);
   width: max-content;
   max-width: 92vw;
@@ -379,6 +380,31 @@ button {
 
 .goals b {
   color: var(--vermilion);
+}
+
+/* A line of small print under a button or a tally: how the Great Egg Run is scored. */
+.card .note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0.8;
+}
+
+.card .note b {
+  color: var(--vermilion);
+}
+
+/* A count in the corner that has just gone up: a bale out of a hamper, an egg for a golden one. */
+#bales.up b,
+#eggs.up {
+  animation: up 0.9s ease-out;
+}
+
+@keyframes up {
+  0% { transform: scale(1); color: inherit; }
+  25% { transform: scale(1.9); color: #c8901a; }
+  100% { transform: scale(1); color: inherit; }
 }
 
 #result-stars {

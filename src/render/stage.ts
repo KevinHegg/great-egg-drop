@@ -1712,9 +1712,19 @@ export class Stage {
         this.shape("box", crate, [0, -0.04, 0], [size, size - 0.1, 0.96], m.wicker);
         for (const row of [-2, -1, 0, 1]) this.shape("box", crate, [0, row * (size / 5) + 0.02, 0], [size + 0.05, 0.05, 1.01], m.wickerDark);
         for (const side of [-1, 1]) this.shape("box", crate, [side * (size / 2 - 0.02), -0.04, 0], [0.07, size - 0.06, 1.02], m.wickerDark);
-        this.shape("box", crate, [-0.06, size / 2 + 0.04, 0], [size + 0.1, 0.07, 1.04], m.wicker, [0, 0, 9]);
-        this.shape("box", crate, [0, size / 2 + 0.16, 0], [0.24, 0.1, 0.1], m.wickerDark);
-        for (let index = 0; index < 7; index += 1) this.shape("box", crate, [-size / 2 + 0.1 + index * 0.13, size / 2 + 0.04, 0.34 - (index % 3) * 0.3], [0.035, 0.26, 0.035], index % 2 ? m.hay : m.hayDark, [0, 0, (index - 3) * 9]);
+        // The lid is thrown back and hangs down one side of it.
+        this.shape("box", crate, [size / 2 + 0.09, size / 2 - 0.3, 0], [size * 0.8, 0.07, 1.04], m.wicker, [0, 0, -78]);
+        // What is in it is plain from across the room: a bale stood in the top of it for every
+        // bale it holds, small ones, banded like the ones he is thrown.
+        const across = Math.min(def.bales, 2);
+        for (let index = 0; index < def.bales; index += 1) {
+          const tier = Math.floor(index / 2);
+          const inRow = Math.min(across, def.bales - tier * 2);
+          const bale = this.baleShape(crate);
+          bale.setLocalScale(0.27, 0.4, 0.84);
+          bale.setLocalPosition((index % 2 - (inRow - 1) / 2) * 0.43, size / 2 + 0.09 + tier * 0.23, 0.04);
+          bale.setLocalEulerAngles(0, 0, inRow === 1 ? 4 : index % 2 ? 7 : -9);
+        }
         if (here) this.boxes.push({ def, crate, rope });
         continue;
       }

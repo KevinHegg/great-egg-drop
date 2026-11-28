@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
+import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, roosted, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
 import { CUSHION, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
@@ -1679,7 +1679,7 @@ test("egg run: the rooms are the same rooms, and a few have one thing more in th
     assert.equal(sockets.length - plainSockets.length, pails.length, `${level.name}: and a place to tap for each pail`);
     extras += more;
   });
-  assert.equal(extras, 6, "two hampers, two sieves and two pails of limewash");
+  assert.equal(extras, 7, "three hampers, two sieves and two pails of limewash");
 });
 
 test("egg run: with nothing put on a pail, every room goes exactly as it does in the ordinary house", () => {
@@ -1736,8 +1736,8 @@ test("egg run: gilt takes one knock, of any size, and is gone", () => {
   assert.equal(fall.game.gilt, false);
 });
 
-test("egg run: a hamper is in his way in two rooms, he goes through it without feeling it, and the straw in it is the player's", () => {
-  for (const key of ["scullery", "bakehouse"]) {
+test("egg run: a hamper is in his way in three rooms, he goes through it without feeling it, and the straw in it is the player's", () => {
+  for (const key of ["scullery", "bakehouse", "breakfast"]) {
     const { game, events } = oneEgg(key, { cracks: 0, bales: 6, gilt: false });
     const opened = events.flatMap((event) => (event.type === "crate" ? [event] : []));
     assert.equal(opened.length, 1, key);
@@ -1787,6 +1787,7 @@ test("egg run: the whole house can be done on the cart he starts with, with a ba
     let carry = NEW_EGG;
     let least = RUN_STOCK;
     let made = 0;
+    let eggs = RUN_EGGS;
     for (const level of RUN_LEVELS) {
       const top = toppedUp(carry, level);
       made += top.bales - carry.bales;
@@ -1794,13 +1795,19 @@ test("egg run: the whole house can be done on the cart he starts with, with a ba
       assert.equal(game.phase, "home", `${level.name}${tip ? ", tipping" : ""}`);
       assert.equal(count(events, "empty"), 0, level.name);
       least = Math.min(least, game.balesLeft);
-      carry = game.carry;
+      // The hen keeps the gold of an egg that gets to her gilded, and it is an egg more.
+      const nest = roosted(game.carry);
+      eggs += nest.eggs;
+      carry = nest.carry;
     }
+    // Both sieves can be had, and kept as far as the roost: two eggs more than he set out with.
+    assert.equal(eggs, RUN_EGGS + (tip ? 2 : 0));
     assert.equal(carry.cracks, 0);
     assert.equal(made, 0, "and the hens never have to make the cart up");
-    // Played without a fault the house wants sixteen bales, and four more for the four pails.
-    assert.equal(RUN_STOCK - least, tip ? 20 : 16);
-    assert.ok(least >= 2 && least <= 6, `some over, and not so much that straw is no worry: ${least}`);
+    // Played without a fault the house wants thirteen bales more than its three hampers give
+    // back, and four more for the four pails.
+    assert.equal(RUN_STOCK - least, tip ? 17 : 13);
+    assert.ok(least >= 2 && least <= 9, `some over, and not so much that straw is no worry: ${least}`);
     // What is saved at the bottom is the cart as it stands there.
     assert.equal(runScore(RUN_LEVELS.length, RUN_EGGS, carry.bales), 15 * RUN_POINTS.room + RUN_EGGS * RUN_POINTS.egg + carry.bales * RUN_POINTS.bale);
   }
@@ -1813,6 +1820,18 @@ test("egg run: the cart is never emptier at the top of a room than the room's ow
     assert.equal(toppedUp({ cracks: 0, bales: 30, gilt: false }, level).bales, 30, `${level.name}: a full cart is left alone`);
     assert.equal(oneEgg(level.key, toppedUp({ cracks: 0, bales: 0, gilt: false }, level)).game.phase, "home", level.name);
   }
+});
+
+test("egg run: an egg that gets to the roost gilded is an egg more, and the hen keeps the gold", () => {
+  assert.deepEqual(roosted({ cracks: 1, bales: 7, gilt: true }), { carry: { cracks: 1, bales: 7, gilt: false }, eggs: 1 });
+  assert.deepEqual(roosted({ cracks: 1, bales: 7, gilt: false }), { carry: { cracks: 1, bales: 7, gilt: false }, eggs: 0 });
+  // Gilt that has taken a knock on the way is gone, and earns nothing.
+  const { game, events } = oneEgg("mill", { cracks: 0, bales: 9, gilt: false }, true);
+  assert.equal(game.phase, "home");
+  assert.equal(roosted(game.carry).eggs, count(events, "flake") === 0 ? 1 : 0);
+  assert.equal(count(events, "gilt"), 1);
+  // More eggs than he set out with are scored like any others.
+  assert.equal(runScore(15, RUN_EGGS + 2, 0), 15 * RUN_POINTS.room + (RUN_EGGS + 2) * RUN_POINTS.egg);
 });
 
 test("egg run: the next egg is whole and ungilded, and has the cart as it was at the top of the room", () => {

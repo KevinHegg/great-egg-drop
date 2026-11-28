@@ -1,7 +1,7 @@
 import "./style.css";
 import { Sound } from "./audio";
 import { Stage } from "./render/stage";
-import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
+import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
 
 const STORAGE_KEY = "eggscape:kitchen:v2";
@@ -172,14 +172,17 @@ const BRIEF: Record<string, [string, string]> = {
 };
 
 /** What is said instead, in the Great Egg Run, in a room that has something in it only then. */
+const HAMPER: [string, string] = ["A hamper of straw.", " Get him through it and the 3 bales in it go on your cart"];
+const SIEVE: [string, string] = ["The gilder's sieve.", " A bale on its gold pan gilds him as he goes under. Gilt takes one knock. Still gold on the roost: one more egg"];
 const RUN_BRIEF: Record<string, [string, string]> = {
   larder: ["The Great Egg Run.", ` ${RUN_EGGS} eggs to get down the house. Cracks stay with an egg, and so does the cart: ${RUN_STOCK} bales, and the whole ones come down with him`],
-  scullery: ["A hamper on a rope.", " He goes through it, and the straw in it is yours"],
-  mill: ["The gilder's sieve.", " A bale on its gold pan and it sheds gold leaf: gilt takes his next knock"],
+  scullery: HAMPER,
+  mill: SIEVE,
   cistern: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
-  bakehouse: ["A hamper on a rope.", " He goes through it, and the straw in it is yours"],
-  pantry: ["The gilder's sieve.", " A bale on its gold pan and it sheds gold leaf: gilt takes his next knock"],
+  bakehouse: HAMPER,
+  pantry: SIEVE,
   granary: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
+  breakfast: HAMPER,
 };
 
 /**
@@ -240,7 +243,7 @@ function drawReady(): void {
 /** Which of the things said over a waiting room this one is, for counting how often it has been said. */
 function briefKey(current: Game): string {
   const key = current.level.key;
-  if (run && RUN_BRIEF[key]) return `brief:one:${key}`;
+  if (run && RUN_BRIEF[key]) return `brief:run:${RUN_BRIEF[key]![0]}:${key}`;
   return BRIEF[key] ? `brief:${key}` : "mine";
 }
 
@@ -263,11 +266,20 @@ function hint(key: string, text: string): void {
   toast(text, "hint");
 }
 
+/** A count that has just gone up says so: it swells, gold, and settles. */
+function pop(counter: HTMLElement): void {
+  counter.classList.remove("up");
+  void counter.offsetWidth;
+  counter.classList.add("up");
+}
+
 function drawHud(current: Game): void {
   const bales = $("bales");
   if (current.carried) {
     // A cart of straw is too many bales to draw: one, and how many there are.
     if (bales.dataset.count !== String(current.balesLeft)) {
+      // The new figure swells if it is more than the old one: a hamper has been opened.
+      bales.classList.toggle("up", Number(bales.dataset.count) < current.balesLeft);
       bales.dataset.count = String(current.balesLeft);
       const pip = document.createElement("i");
       pip.classList.toggle("gone", current.balesLeft === 0);
@@ -288,7 +300,10 @@ function drawHud(current: Game): void {
   shell.classList.toggle("gilt", current.gilt);
   const eggs = $("eggs");
   eggs.hidden = !run;
-  if (run && eggs.textContent !== String(run.eggs)) eggs.textContent = String(run.eggs);
+  if (run && eggs.textContent !== String(run.eggs)) {
+    if (Number(eggs.textContent) < run.eggs && eggs.textContent !== "") pop(eggs);
+    eggs.textContent = String(run.eggs);
+  }
   // Nothing is shown over the room but this, and this only while he is on his way down it.
   $("tally").hidden = current.phase === "ready" || !$("title").hidden || !$("result").hidden;
 }
@@ -428,7 +443,8 @@ function descend(): void {
     // What is still a bale is forked back on to the cart, and the hen makes the cart up to the
     // next room's own stack if it is short of that.
     back = game.salvage;
-    const carry = game.carry;
+    // The gold stays with the hen: the egg it earned went into the basket when he got to her.
+    const carry = roosted(game.carry).carry;
     run.carry = toppedUp(carry, RUN_LEVELS[room + 1]!);
     made = run.carry.bales - carry.bales;
     saved.score = Math.max(saved.score, runScore(room + 1, 0, 0));
@@ -498,7 +514,7 @@ function narrate(event: GameEvent, current: Game): void {
     case "crate":
       if (event.by === "ball") sound.splinter();
       sound.straw();
-      toast(`${event.bales} more bales!`);
+      toast(event.by === "egg" ? `+${event.bales} bales from the hamper` : `${event.bales} more bales!`);
       $("bales").classList.remove("out");
       break;
     case "tip":
@@ -800,9 +816,17 @@ function narrate(event: GameEvent, current: Game): void {
     case "caught":
       sound.winch();
       break;
-    case "home":
+    case "home": {
       sound.fanfare();
+      // A golden egg in the nest is another egg in the basket, there and then.
+      const more = run ? roosted(current.carry).eggs : 0;
+      if (run && more > 0) {
+        run.eggs += more;
+        sound.tin();
+        toast("Gold in the nest: +1 egg");
+      }
       break;
+    }
     default:
       break;
   }
@@ -1143,7 +1167,9 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
 }
 
 /** The lines of figures on a card. */
-function drawStats(stats: Array<[string, string]>): void {
+function drawStats(stats: Array<[string, string]>, note = ""): void {
+  $("result-note").textContent = note;
+  $("result-note").hidden = note === "";
   $("result-stats").replaceChildren(
     ...stats.map(([label, value]) => {
       const item = document.createElement("li");
@@ -1173,6 +1199,10 @@ function raise(current: Game): void {
 const points = (value: number): string => value.toLocaleString("en");
 const some = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
+/** The part of the scoring nobody can see until the bottom of the house, said where there is time to read it. */
+const HOW_BOTTOM = `At the bottom of the house: +${RUN_POINTS.egg} for every egg left, +${RUN_POINTS.bale} for every bale on the cart.`;
+const HOW_LOST = `Eggs and bales left over only score at the bottom of the house: ${RUN_POINTS.egg} an egg, ${RUN_POINTS.bale} a bale.`;
+
 /**
  * The end of a Great Egg Run, however it ended: the score is worked out and kept, the run is no
  * longer under way, and the card says so. Eggs and bales are only counted for a house got to the
@@ -1192,8 +1222,9 @@ function runOver(title: string, line: string, rooms: number, eggs: number, bales
   const best: [string, string] = [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)];
   drawStats(
     done
-      ? [[`${rooms} rooms`, points(rooms * RUN_POINTS.room)], [`${some(eggs, "egg")} saved`, points(eggs * RUN_POINTS.egg)], [`${some(bales, "bale")} saved`, points(bales * RUN_POINTS.bale)], ["Score", points(score)], best]
-      : [["Rooms got through", `${rooms} of ${LEVELS.length}`], ["Score", points(score)], best],
+      ? [[`${rooms} rooms × ${RUN_POINTS.room}`, points(rooms * RUN_POINTS.room)], [`${some(eggs, "egg")} left × ${RUN_POINTS.egg}`, points(eggs * RUN_POINTS.egg)], [`${some(bales, "bale")} left × ${RUN_POINTS.bale}`, points(bales * RUN_POINTS.bale)], ["Score", points(score)], best]
+      : [[`${some(rooms, "room")} got through × ${RUN_POINTS.room}`, points(score)], best],
+    done ? "" : HOW_LOST,
   );
   const again = $("again");
   const other = $("other");
@@ -1232,16 +1263,17 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
     $("result-eyebrow").textContent = standing.eggs === 1 ? "The last egg is next" : `${standing.eggs} eggs left`;
     $("result-title").textContent = said.title;
     $("result-line").textContent = said.line;
-    drawStats([]);
+    // What the run is worth as it stands, and what there is still to be had: it is on this card
+    // that a player has the time to read it.
+    drawStats([[`${some(room, "room")} got through × ${RUN_POINTS.room}`, points(runScore(room, 0, 0))]], HOW_BOTTOM);
     again.textContent = "Next egg";
     again.dataset.does = "egg";
     other.hidden = true;
   } else if (home) {
     const eggs = standing.eggs;
-    const lost = RUN_EGGS - eggs;
     runOver(
       "The whole house",
-      lost === 0 ? "Fifteen rooms on the first egg. The Empress Hen has counted him three times." : `Fifteen rooms, and ${some(lost, "egg")} lost on the way down. The Empress Hen has the one that matters.`,
+      eggs >= RUN_EGGS ? `Fifteen rooms, and ${some(eggs, "egg")} in the basket at the bottom of them. The Empress Hen has counted him three times.` : `Fifteen rooms, with ${some(eggs, "egg")} left in the basket. The Empress Hen has the one that matters.`,
       room + 1,
       eggs,
       current.carry.bales,
@@ -1249,7 +1281,7 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
   } else {
     const where = current.level.name.replace(/^The /, "the ");
     standing.eggs = 0;
-    runOver("Out of eggs", `${said.title}: that was the fifteenth, in ${where}. ${room === 0 ? "Not a room got through." : `${some(room, "room")} got through.`}`, room, 0, 0);
+    runOver("Out of eggs", `${said.title}: that was the last egg, in ${where}. ${room === 0 ? "Not a room got through." : `${some(room, "room")} got through.`}`, room, 0, 0);
   }
   save();
   raise(current);
