@@ -119,10 +119,15 @@ body {
   background: linear-gradient(90deg, #ecc352 0 22%, var(--ink) 22% 28%, #ecc352 28% 72%, var(--ink) 72% 78%, #ecc352 78%);
 }
 
-/* With one egg there is a cart of them: one bale, and the number. */
-#bales b {
+/* In the Great Egg Run there is a cart of them: one bale, and the number. The eggs are counted the same way. */
+#bales b,
+#eggs {
   font: 700 17px/1 "Barlow Condensed", sans-serif;
   color: var(--ink);
+}
+
+#eggs {
+  margin: 0 5px 0 -3px;
 }
 
 /* Gilded: a gold skin over whatever the shell is underneath. */

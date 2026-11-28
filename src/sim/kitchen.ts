@@ -135,8 +135,11 @@ export const SHOT = 12.5;
 export const BALL_R = 0.4;
 /** A pail: how long after the bale lands on it before it is pouring. */
 export const POUR_AFTER = 0.5;
-/** One egg, top to bottom: the straw he starts with. Rooms give none; whole bales come back at each roost. */
+/** The Great Egg Run: the straw on the cart at the top of the house, and how many eggs there are to get down it. */
 export const RUN_STOCK = 22;
+export const RUN_EGGS = 15;
+/** What the run scores: so much a room got through; and, for a house got to the bottom of, so much an egg not lost and a bale still on the cart. */
+export const RUN_POINTS = { room: 100, egg: 100, bale: 10 };
 /** How much a bale stuck in treacle leans, and how fast he wallows down one: it is as sticky on top as behind. */
 export const STUCK_TURN = Math.atan(0.36);
 export const STICKY = 0.5;
@@ -530,7 +533,7 @@ export interface CannonDef {
   pan: { x: number; y: number; w: number };
 }
 
-/** What is carried from one room to the next when the house is done with one egg. */
+/** What an egg takes from one room to the next in the Great Egg Run: its cracks, its gilt, and the cart of straw. */
 export interface Carry {
   cracks: number;
   bales: number;
@@ -2576,7 +2579,7 @@ function lidOf(pail: PailDef): number {
   return pail.y + BALE_H / 2 + 0.04;
 }
 
-/** What a room has in it only when the house is being done with one egg, in the Larder's frame. */
+/** What a room has in it only in the Great Egg Run, in the Larder's frame. */
 interface Extras {
   blocks?: Block[];
   crates?: CrateDef[];
@@ -2585,8 +2588,9 @@ interface Extras {
 }
 
 /**
- * The same fifteen rooms, for one egg. Nothing in a room is moved or changed and his way through
- * it is the same; a few rooms have one thing more in them, and none of those is in his way.
+ * The same fifteen rooms, for the Great Egg Run. Nothing in a room is moved or changed and his
+ * way through it is the same; a few rooms have one thing more in them, and none of those is in
+ * his way.
  */
 const RUN_EXTRAS: Record<string, Extras> = {
   // At the top of the see-saw's throw.
@@ -2602,6 +2606,29 @@ const RUN_EXTRAS: Record<string, Extras> = {
   // Over the bottom floor, before the hole.
   granary: { pails: [{ pours: "lime", x: -0.4, y: 23.9, w: 1.2, drop: 2.8 }] },
 };
+
+/**
+ * What he comes into a room with. The cart is never emptier than the room's own stack of bales:
+ * the hen at the roost above makes it up, so no room has to be tried with less straw than it is
+ * given in the ordinary house.
+ */
+export function toppedUp(carry: Carry, level: LevelDef): Carry {
+  return { ...carry, bales: Math.max(carry.bales, level.bales) };
+}
+
+/** The next egg, when one is lost: whole and ungilded, at the top of the same room, with the cart as it was there. */
+export function nextEgg(top: Carry): Carry {
+  return { cracks: 0, bales: top.bales, gilt: false };
+}
+
+/**
+ * The score of a run that got through `rooms` rooms. Eggs not lost and bales still on the cart
+ * count only when the whole house has been got through: until then there is nothing saved.
+ */
+export function runScore(rooms: number, eggs: number, bales: number): number {
+  const through = Math.min(LEVELS.length, Math.max(0, rooms));
+  return through * RUN_POINTS.room + (through === LEVELS.length ? eggs * RUN_POINTS.egg + bales * RUN_POINTS.bale : 0);
+}
 
 export const RUN_LEVELS: LevelDef[] = LEVELS.map((level, index) => {
   const extra = RUN_EXTRAS[level.key];
@@ -2768,7 +2795,7 @@ export class Game {
   /** He is gilded: his next knock takes the gilt and not the shell. */
   gilt = false;
   private gained = 0;
-  /** The straw he came into the room with, when the house is being done with one egg; -1 otherwise. */
+  /** The straw he came into the room with, in the Great Egg Run; -1 otherwise. */
   private readonly brought: number;
   private readonly tippers: Array<{ def: PailDef; from: number; load: Bale | null; done: boolean }> = [];
   /** Bales he has landed on and burst. */
@@ -3320,14 +3347,14 @@ export class Game {
     return (this.brought >= 0 ? this.brought : this.level.bales) + this.gained;
   }
 
-  /** The house is being done with one egg: what he has is what he brought. */
+  /** The Great Egg Run: what he has is what he brought. */
   get carried(): boolean {
     return this.brought >= 0;
   }
 
   /**
    * Bales that are still bales: lying in the room, not alight, and not what a machine is
-   * running on. With one egg, these are forked back on to the cart when he is on the roost.
+   * running on. In the Great Egg Run these are forked back on to the cart when he is on the roost.
    */
   get salvage(): number {
     const used = new Set<Bale | null>([...this.blowers.map((fan) => fan.load), ...this.racks.map((rack) => rack.bale), ...this.tippers.map((pail) => pail.load)]);

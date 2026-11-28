@@ -4,7 +4,7 @@
  * with the time marked on it every half second. It is for finding room for something new.
  *
  *   npx tsx scripts/rooms.ts all [key ...]    the ordinary house, or just those rooms
- *   npx tsx scripts/rooms.ts run [key ...]    the one-egg house, with a bale on every pail
+ *   npx tsx scripts/rooms.ts run [key ...]    the Great Egg Run's rooms, with a bale on every pail
  *
  * It writes rooms.html beside it; heights are as if every room stood where the Larder does.
  */

@@ -1,7 +1,7 @@
 import "./style.css";
 import { Sound } from "./audio";
 import { Stage } from "./render/stage";
-import { BOIL, Game, IDLE, LEVELS, RUN_LEVELS, RUN_STOCK, STEP, loadPhysics, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
+import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
 
 const STORAGE_KEY = "eggscape:kitchen:v2";
@@ -13,9 +13,16 @@ interface Saved {
   /** The lowest roost he has been got to: the room that can be started from. */
   reached: number;
   muted: boolean;
-  /** With one egg: the most rooms he has been got through, and the egg that is on a roost now, if one is. */
-  best: number;
-  egg: { room: number; carry: Carry } | null;
+  /** The Great Egg Run: the best score there has been, and the run that is under way, if one is. */
+  score: number;
+  eggRun: Standing | null;
+}
+
+/** Where a Great Egg Run stands: the room its egg is at the top of, what that egg has, and the eggs there are, counting it. */
+interface Standing {
+  room: number;
+  carry: Carry;
+  eggs: number;
 }
 
 function load(): Saved {
@@ -28,13 +35,17 @@ function load(): Saved {
     LEVELS.forEach((level, index) => {
       if ((stars[level.key] ?? 0) > 0) reached = Math.max(reached, Math.min(LEVELS.length - 1, index + 1));
     });
-    const best = Math.min(LEVELS.length, Math.max(0, Math.floor(Number(raw.best) || 0)));
-    const at = Math.floor(Number(raw.egg?.room));
-    const carry = raw.egg?.carry;
-    const egg = at >= 0 && at < LEVELS.length && carry ? { room: at, carry: { cracks: Math.max(0, Math.floor(Number(carry.cracks) || 0)), bales: Math.max(0, Math.floor(Number(carry.bales) || 0)), gilt: Boolean(carry.gilt) } } : null;
-    return { stars, reached, muted: Boolean(raw.muted), best, egg };
+    const score = Math.max(0, Math.floor(Number(raw.score) || 0));
+    const at = Math.floor(Number(raw.eggRun?.room));
+    const carry = raw.eggRun?.carry;
+    const eggs = Math.min(RUN_EGGS, Math.floor(Number(raw.eggRun?.eggs) || 0));
+    const eggRun =
+      at >= 0 && at < LEVELS.length && carry && eggs > 0
+        ? { room: at, eggs, carry: { cracks: Math.max(0, Math.floor(Number(carry.cracks) || 0)), bales: Math.max(0, Math.floor(Number(carry.bales) || 0)), gilt: Boolean(carry.gilt) } }
+        : null;
+    return { stars, reached, muted: Boolean(raw.muted), score, eggRun };
   } catch {
-    return { stars: {}, reached: 0, muted: false, best: 0, egg: null };
+    return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null };
   }
 }
 
@@ -48,7 +59,7 @@ function save(): void {
 
 const saved = load();
 const auto = new URLSearchParams(location.search).has("auto");
-/** `?run` starts the house with one egg straight away. */
+/** `?run` starts the Great Egg Run straight away. */
 const single = new URLSearchParams(location.search).has("run");
 /** `?room=6` opens the house at that room, counting from one, and takes it as reached. */
 const asked = Math.floor(Number(new URLSearchParams(location.search).get("room")));
@@ -66,10 +77,10 @@ let room = 0;
 /** The stars won in each room on this way down. */
 const won: number[] = [];
 /**
- * The house is being done with one egg: what he had as he came into this room, the bales thrown
- * and the time taken in the rooms above it, and what came back on to the cart at the last roost.
+ * The Great Egg Run is on: what the egg now in play came into this room with, and how many eggs
+ * there are, counting that one.
  */
-let run: { carry: Carry; thrown: number; time: number; back: number } | null = null;
+let run: { carry: Carry; eggs: number } | null = null;
 let driver: ((game: Game) => Input) | null = null;
 /** The scripted player has been put in for this room by hand: it lets him go at its own moment, and stops at the card. */
 let piloted = false;
@@ -160,9 +171,9 @@ const BRIEF: Record<string, [string, string]> = {
   yard: ["Pots fall in three places, every four seconds.", " Let him go just after one hits the straw below him"],
 };
 
-/** What is said instead, with one egg, in a room that has something in it only then. */
+/** What is said instead, in the Great Egg Run, in a room that has something in it only then. */
 const RUN_BRIEF: Record<string, [string, string]> = {
-  larder: ["One egg.", ` Cracks stay, and ${RUN_STOCK} bales are all the straw in the house. Bales left whole come down with him`],
+  larder: ["The Great Egg Run.", ` ${RUN_EGGS} eggs to get down the house. Cracks stay with an egg, and so does the cart: ${RUN_STOCK} bales, and the whole ones come down with him`],
   scullery: ["A hamper on a rope.", " He goes through it, and the straw in it is yours"],
   mill: ["The gilder's sieve.", " A bale on its gold pan and it sheds gold leaf: gilt takes his next knock"],
   cistern: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
@@ -220,9 +231,9 @@ function drawReady(): void {
   brief.hidden = !warn;
   if (game) {
     $("ready-name").textContent = game.level.name;
-    // With one egg, how his shell is goes on a line of its own: it is what he has to lose.
-    const shell = [game.cracks === 1 ? "1 crack" : game.cracks > 1 ? `${game.cracks} cracks` : "", game.gilt ? "gilded" : ""].filter(Boolean).join(" · ");
-    $("ready-sub").textContent = run ? `${room + 1} of ${LEVELS.length} · ${game.balesLeft} ${game.balesLeft === 1 ? "bale" : "bales"}${shell ? `\n${shell}` : ""}` : `${room + 1} of ${LEVELS.length} · ${game.level.bales} bales`;
+    // In the run, the eggs there are and how this one's shell is go on a line of their own.
+    const left = run ? [`${run.eggs} ${run.eggs === 1 ? "egg" : "eggs"}`, game.cracks === 1 ? "1 crack" : game.cracks > 1 ? `${game.cracks} cracks` : "", game.gilt ? "gilded" : ""].filter(Boolean).join(" · ") : "";
+    $("ready-sub").textContent = run ? `${room + 1} of ${LEVELS.length} · ${game.balesLeft} ${game.balesLeft === 1 ? "bale" : "bales"}\n${left}` : `${room + 1} of ${LEVELS.length} · ${game.level.bales} bales`;
   }
 }
 
@@ -275,6 +286,9 @@ function drawHud(current: Game): void {
   shell.classList.toggle("cracked", current.cracks === 1);
   shell.classList.toggle("cracked-2", current.cracks >= 2);
   shell.classList.toggle("gilt", current.gilt);
+  const eggs = $("eggs");
+  eggs.hidden = !run;
+  if (run && eggs.textContent !== String(run.eggs)) eggs.textContent = String(run.eggs);
   // Nothing is shown over the room but this, and this only while he is on his way down it.
   $("tally").hidden = current.phase === "ready" || !$("title").hidden || !$("result").hidden;
 }
@@ -337,7 +351,7 @@ function fresh(index = room, arrive: { x: number; y: number; turn: number } | nu
   drawHud(game);
 }
 
-/** The scripted player for a room; with one egg, it puts a bale on every pail first. */
+/** The scripted player for a room; in the Great Egg Run, it puts a bale on every pail first. */
 function scripted(level: LevelDef): (game: Game) => Input {
   const plan = PLANS[level.key]?.() ?? [];
   return pilot(run ? tipping(level, plan) : plan);
@@ -350,9 +364,9 @@ function begin(): void {
     told.set(key, (told.get(key) ?? 0) + 1);
   }
   runs += 1;
-  if (run && saved.egg) {
-    // Once he is let go the egg is in play, and it is not to be had back by shutting the door on it.
-    saved.egg = null;
+  if (run) {
+    // Once he is let go the egg is in play: shut the door on it now and it is an egg lost.
+    saved.eggRun = run.eggs > 1 ? { room, carry: nextEgg(run.carry), eggs: run.eggs - 1 } : null;
     save();
   }
   game.start();
@@ -363,24 +377,34 @@ function begin(): void {
 
 /** The same room again, from the shelf or from the roost above it: he sits ready, and the room can be looked over first. */
 function restart(): void {
-  // With one egg there is no going again: only another egg, once this one is done with.
+  // In the Great Egg Run nothing is had again for nothing: the R key is only the card's own button.
   if (run) {
-    if (game?.over && game.phase !== "home") oneEgg();
+    if (!$("result").hidden) $("again").click();
     return;
   }
   fresh(room);
   show("run");
 }
 
-/** The house from the top with one egg; or, if an egg is waiting on a roost, on down from there with that one. */
-function oneEgg(waiting: { room: number; carry: Carry } | null = null): void {
+/** The Great Egg Run from the top of the house; or, with a run that is under way, on from where it stands. */
+function eggRun(standing: { room: number; carry: Carry; eggs?: number } | null = null): void {
   won.length = 0;
-  run = { carry: waiting?.carry ?? { cracks: 0, bales: RUN_STOCK, gilt: false }, thrown: 0, time: 0, back: 0 };
-  fresh(waiting?.room ?? 0);
+  const at = standing?.room ?? 0;
+  run = { carry: toppedUp(standing?.carry ?? { cracks: 0, bales: RUN_STOCK, gilt: false }, RUN_LEVELS[at]!), eggs: standing?.eggs ?? RUN_EGGS };
+  saved.eggRun = { room: at, carry: run.carry, eggs: run.eggs };
+  save();
+  fresh(at);
   show("run");
 }
 
-/** Out of the one-egg house, and back to the card at the front of it. */
+/** The next egg, at the top of the room the last one was lost in. */
+function anotherEgg(): void {
+  if (!run || run.eggs <= 0) return;
+  fresh(room);
+  show("run");
+}
+
+/** Out of the Great Egg Run, and back to the card at the front of the house. */
 function leave(): void {
   run = null;
   fresh(0);
@@ -390,21 +414,33 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
-  const one = $("one");
-  const best = saved.best > 0 ? ` · best ${saved.best} of ${LEVELS.length}` : "";
-  one.textContent = saved.egg ? `One egg: on from ${LEVELS[saved.egg.room]!.name.replace(/^The /, "the ")}` : `One egg, top to bottom${best}`;
+  const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
+  $("one").textContent = saved.eggRun ? `The Great Egg Run · room ${saved.eggRun.room + 1} of ${LEVELS.length}` : `The Great Egg Run${best}`;
 }
 
 /** Off the roost and down into the next room, where he sits on the hatch until he is let go. */
 function descend(): void {
   if (!game || game.phase !== "home" || room >= LEVELS.length - 1) return;
-  // With one egg, what he takes down with him is settled on the roost.
-  if (run && !resultShown) showResult(game);
   const egg = game.egg;
+  let back = 0;
+  let made = 0;
+  if (run) {
+    // What is still a bale is forked back on to the cart, and the hen makes the cart up to the
+    // next room's own stack if it is short of that.
+    back = game.salvage;
+    const carry = game.carry;
+    run.carry = toppedUp(carry, RUN_LEVELS[room + 1]!);
+    made = run.carry.bales - carry.bales;
+    saved.score = Math.max(saved.score, runScore(room + 1, 0, 0));
+    saved.eggRun = { room: room + 1, carry: run.carry, eggs: run.eggs };
+    save();
+  }
   fresh(room + 1, { x: egg.x, y: egg.y, turn: egg.turn });
   arriving = true;
   show("run");
   sound.cluck();
+  if (back > 0) toast(`${back === 1 ? "1 bale" : `${back} bales`} back on the cart`);
+  if (made > 0) toast(`The hen makes it up to ${run!.carry.bales} bales`);
 }
 
 /** The whole house again, from the larder shelf. */
@@ -1106,96 +1142,8 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
   }
 }
 
-/** How his shell is, in a word or two. */
-function shellWords(carry: Carry): string {
-  const cracks = carry.cracks === 0 ? "Whole" : carry.cracks === 1 ? "One crack" : "Two cracks";
-  return carry.gilt ? `${cracks}, and gilded` : cracks;
-}
-
-/** What is said on the card when the house is being done with one egg. */
-function oneVerdict(current: Game): { eyebrow: string; title: string; line: string } {
-  const last = room === LEVELS.length - 1;
-  if (current.phase !== "home") {
-    const said = verdict(current);
-    return { eyebrow: `One egg · ${room === 0 ? "no rooms" : room === 1 ? "one room" : `${room} rooms`} down`, title: said.title, line: said.line };
-  }
-  const cracks = current.cracks;
-  if (last) {
-    return {
-      eyebrow: "One egg",
-      title: "The whole house",
-      line: cracks === 0 ? "Fifteen rooms on one shell, and not a mark on it. The Empress Hen has counted him three times." : `Fifteen rooms on one shell, and ${cracks === 1 ? "one crack" : "two cracks"} in it to show his mother.`,
-    };
-  }
-  const below = LEVELS[room + 1]!.name.replace(/^The /, "the ");
-  const straw = current.carry.bales;
-  const cart = straw === 0 ? `There is no straw left for ${below}.` : `${straw === 1 ? "One bale goes" : `${straw} bales go`} down to ${below} with him.`;
-  return {
-    eyebrow: `One egg · ${room + 1} of ${LEVELS.length}`,
-    title: current.level.name,
-    line: `${cracks === 0 ? "Not a crack on him." : cracks === 1 ? "A crack on him, and it stays." : "Two cracks on him: one more knock and he is done."} ${cart}`,
-  };
-}
-
-function showResult(current: Game): void {
-  resultShown = true;
-  const last = room === LEVELS.length - 1;
-  const home = current.phase === "home";
-  const { eyebrow, title, line } = run ? oneVerdict(current) : verdict(current);
-  $("result-eyebrow").textContent = eyebrow;
-  $("result-title").textContent = title;
-  $("result-line").textContent = line;
-  const stars = current.stars;
-  $("result-stars").replaceChildren(
-    ...[0, 1, 2].map((index) => {
-      const star = document.createElement(index < stars ? "b" : "span");
-      star.textContent = "★";
-      return star;
-    }),
-  );
-  $("result-stars").hidden = !home || Boolean(run);
-  if (home && !run) {
-    won[room] = stars;
-    saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
-    if (!last) saved.reached = Math.max(saved.reached, room + 1);
-    save();
-  }
-  let stats: Array<[string, string]> = [
-    ["Bales thrown", `${current.balesHad - current.balesLeft} of ${current.balesHad}`],
-    ["Time", `${overAt.toFixed(1)} s`],
-  ];
-  if (run) {
-    const thrown = current.balesHad - current.balesLeft;
-    run.thrown += thrown;
-    run.time += overAt;
-    saved.best = Math.max(saved.best, home ? room + 1 : room);
-    const carry = current.carry;
-    if (home && !last) {
-      // What is still a bale is forked back on to the cart, and the egg is safe where it sits.
-      run.back = current.salvage;
-      run.carry = carry;
-      saved.egg = { room: room + 1, carry };
-      stats = [
-        ["Bales thrown here", String(thrown)],
-        ["Forked back on to the cart", String(run.back)],
-        ["On the cart", `${carry.bales} ${carry.bales === 1 ? "bale" : "bales"}`],
-        ["His shell", shellWords(carry)],
-      ];
-    } else {
-      saved.egg = null;
-      const minutes = Math.floor(run.time / 60);
-      stats = [
-        ["Rooms got through", `${home ? room + 1 : room} of ${LEVELS.length}`],
-        ["Best with one egg", `${saved.best} of ${LEVELS.length}`],
-        ["Bales thrown", String(run.thrown)],
-        ...(home ? ([["His shell", shellWords(carry)], ["Time on the way down", `${minutes}:${String(Math.floor(run.time - minutes * 60)).padStart(2, "0")}`]] as Array<[string, string]>) : []),
-      ];
-    }
-    save();
-  } else if (home && last) {
-    const total = LEVELS.reduce((sum, level, index) => sum + (won[index] ?? saved.stars[level.key] ?? 0), 0);
-    stats.push(["The whole house", `★ ${total} of ${LEVELS.length * 3}`]);
-  }
+/** The lines of figures on a card. */
+function drawStats(stats: Array<[string, string]>): void {
   $("result-stats").replaceChildren(
     ...stats.map(([label, value]) => {
       const item = document.createElement("li");
@@ -1207,20 +1155,127 @@ function showResult(current: Game): void {
       return item;
     }),
   );
+}
+
+/** Put the card up; and if he is home, look low enough to see him on the nest above it. */
+function raise(current: Game): void {
+  const last = room === LEVELS.length - 1;
+  show("result");
+  if (current.phase === "home") {
+    // The card sits over the bottom of the screen, which is where the nest is. Look lower, so
+    // that he is seen on it; and from a roost, the hatch he is about to drop to as well.
+    const card = $("result").getBoundingClientRect();
+    const cover = card.width > window.innerWidth * 0.7 ? Math.max(0, window.innerHeight - card.top) : 0;
+    stage.hold(last ? current.level.nest.y0 - 1.4 : LEVELS[room + 1]!.start.y - 1.9, cover, current.egg.y + 1.5);
+  }
+}
+
+const points = (value: number): string => value.toLocaleString("en");
+const some = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
+
+/**
+ * The Great Egg Run's cards. There are three, and none on a roost: an egg lost with more to
+ * come, which only says what went wrong and offers the next; the last egg lost; and the bottom
+ * of the house, with the score.
+ */
+function showRunResult(current: Game, standing: { carry: Carry; eggs: number }): void {
+  const home = current.phase === "home";
+  const said = verdict(current);
+  const again = $("again");
+  const other = $("other");
+  $("result-stars").hidden = true;
+  if (!home && standing.eggs > 1) {
+    standing.eggs -= 1;
+    standing.carry = nextEgg(standing.carry);
+    saved.eggRun = { room, carry: standing.carry, eggs: standing.eggs };
+    $("result-eyebrow").textContent = standing.eggs === 1 ? "The last egg is next" : `${standing.eggs} eggs left`;
+    $("result-title").textContent = said.title;
+    $("result-line").textContent = said.line;
+    drawStats([]);
+    again.textContent = "Next egg";
+    again.dataset.does = "egg";
+    other.hidden = true;
+  } else {
+    const rooms = home ? room + 1 : room;
+    const eggs = home ? standing.eggs : 0;
+    const bales = home ? current.carry.bales : 0;
+    const score = runScore(rooms, eggs, bales);
+    const before = saved.score;
+    saved.score = Math.max(saved.score, score);
+    saved.eggRun = null;
+    standing.eggs = eggs;
+    $("result-eyebrow").textContent = "The Great Egg Run";
+    if (home) {
+      const lost = RUN_EGGS - eggs;
+      $("result-title").textContent = "The whole house";
+      $("result-line").textContent = lost === 0 ? "Fifteen rooms on the first egg. The Empress Hen has counted him three times." : `Fifteen rooms, and ${some(lost, "egg")} lost on the way down. The Empress Hen has the one that matters.`;
+      drawStats([
+        [`${rooms} rooms`, points(rooms * RUN_POINTS.room)],
+        [`${some(eggs, "egg")} saved`, points(eggs * RUN_POINTS.egg)],
+        [`${some(bales, "bale")} saved`, points(bales * RUN_POINTS.bale)],
+        ["Score", points(score)],
+        [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)],
+      ]);
+    } else {
+      const where = current.level.name.replace(/^The /, "the ");
+      $("result-title").textContent = "Out of eggs";
+      $("result-line").textContent = `${said.title}: that was the fifteenth, in ${where}. ${rooms === 0 ? "Not a room got through." : `${some(rooms, "room")} got through.`}`;
+      drawStats([
+        ["Rooms got through", `${rooms} of ${LEVELS.length}`],
+        ["Score", points(score)],
+        [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)],
+      ]);
+    }
+    again.textContent = "Run again";
+    again.dataset.does = "one";
+    other.textContent = "Back to the front door";
+    other.dataset.does = "leave";
+    other.hidden = false;
+  }
+  save();
+  raise(current);
+}
+
+function showResult(current: Game): void {
+  resultShown = true;
+  const last = room === LEVELS.length - 1;
+  const home = current.phase === "home";
+  if (run) {
+    showRunResult(current, run);
+    return;
+  }
+  const { eyebrow, title, line } = verdict(current);
+  $("result-eyebrow").textContent = eyebrow;
+  $("result-title").textContent = title;
+  $("result-line").textContent = line;
+  const stars = current.stars;
+  $("result-stars").replaceChildren(
+    ...[0, 1, 2].map((index) => {
+      const star = document.createElement(index < stars ? "b" : "span");
+      star.textContent = "★";
+      return star;
+    }),
+  );
+  $("result-stars").hidden = !home;
+  if (home) {
+    won[room] = stars;
+    saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
+    if (!last) saved.reached = Math.max(saved.reached, room + 1);
+    save();
+  }
+  const stats: Array<[string, string]> = [
+    ["Bales thrown", `${current.balesHad - current.balesLeft} of ${current.balesHad}`],
+    ["Time", `${overAt.toFixed(1)} s`],
+  ];
+  if (home && last) {
+    const total = LEVELS.reduce((sum, level, index) => sum + (won[index] ?? saved.stars[level.key] ?? 0), 0);
+    stats.push(["The whole house", `★ ${total} of ${LEVELS.length * 3}`]);
+  }
+  drawStats(stats);
   // What the two buttons do depends on where he is: on a roost, home, or in pieces.
   const again = $("again");
   const other = $("other");
-  if (run && home && !last) {
-    again.textContent = "Next drop";
-    again.dataset.does = "descend";
-    other.hidden = true;
-  } else if (run) {
-    again.textContent = "Another egg";
-    again.dataset.does = "one";
-    other.textContent = home ? "Back to the front door" : "Leave it there";
-    other.dataset.does = "leave";
-    other.hidden = false;
-  } else if (home && !last) {
+  if (home && !last) {
     again.textContent = "Next drop";
     again.dataset.does = "descend";
     other.textContent = `${current.level.name} again`;
@@ -1237,14 +1292,7 @@ function showResult(current: Game): void {
     again.dataset.does = "restart";
     other.hidden = true;
   }
-  show("result");
-  if (home) {
-    // The card sits over the bottom of the screen, which is where the nest is. Look lower, so
-    // that he is seen on it; and from a roost, the hatch he is about to drop to as well.
-    const card = $("result").getBoundingClientRect();
-    const cover = card.width > window.innerWidth * 0.7 ? Math.max(0, window.innerHeight - card.top) : 0;
-    stage.hold(last ? current.level.nest.y0 - 1.4 : LEVELS[room + 1]!.start.y - 1.9, cover, current.egg.y + 1.5);
-  }
+  raise(current);
 }
 
 function advance(current: Game, steps: number): void {
@@ -1257,7 +1305,7 @@ function advance(current: Game, steps: number): void {
       narrate(event, current);
     }
     if (current.over && resultAt < 0) overAt = current.time;
-    if (current.over && resultAt < 0) resultAt = current.time + (current.phase === "fried" ? 1.9 : current.phase === "home" ? 2.2 : current.phase === "caught" ? 1.7 : 1.5);
+    if (current.over && resultAt < 0) resultAt = current.time + (current.phase === "fried" ? 1.9 : current.phase === "home" ? (run && room < LEVELS.length - 1 ? 1.3 : 2.2) : current.phase === "caught" ? 1.7 : 1.5);
   }
 }
 
@@ -1462,7 +1510,8 @@ function act(does: string | undefined): void {
   sound.unlock();
   if (does === "descend") descend();
   else if (does === "top") fromTop();
-  else if (does === "one") oneEgg();
+  else if (does === "one") eggRun();
+  else if (does === "egg") anotherEgg();
   else if (does === "leave") leave();
   else restart();
 }
@@ -1484,7 +1533,7 @@ $("resume").addEventListener("click", () => {
 });
 $("one").addEventListener("click", () => {
   sound.unlock();
-  oneEgg(saved.egg);
+  eggRun(saved.eggRun);
 });
 $("let-go").addEventListener("click", () => {
   sound.unlock();
@@ -1522,6 +1571,11 @@ stage.app.on("update", (dt: number) => {
   stage.sync(current, dt);
   landed();
   if (current.over && !resultShown && resultAt >= 0 && current.time >= resultAt) {
+    // In the Great Egg Run a roost is not a place to stop: he is straight off it and down to the next hatch.
+    if (run && current.phase === "home" && room < LEVELS.length - 1) {
+      descend();
+      return;
+    }
     showResult(current);
     // The scripted player does not stop to read: off the roost and on down.
     if (auto && current.phase === "home" && room < LEVELS.length - 1) descend();
@@ -1561,8 +1615,8 @@ if (saved.reached > 0) {
 }
 drawTitle();
 if (single) {
-  // For looking at a room as it is with one egg: `?run&room=5` is a new egg at the fifth room.
-  oneEgg(asked >= 1 && asked <= LEVELS.length ? { room: asked - 1, carry: { cracks: 0, bales: RUN_STOCK, gilt: false } } : null);
+  // For looking at a room as it is in the run: `?run&room=5` is a new run that begins at the fifth room.
+  eggRun(asked >= 1 && asked <= LEVELS.length ? { room: asked - 1, carry: { cracks: 0, bales: RUN_STOCK, gilt: false } } : null);
 } else if (asked >= 1 && asked <= LEVELS.length) {
   fresh(asked - 1);
   show("run");
@@ -1583,7 +1637,7 @@ if (single) {
   begin,
   restart,
   descend,
-  oneEgg,
+  eggRun,
   get run() {
     return run;
   },

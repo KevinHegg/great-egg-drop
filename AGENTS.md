@@ -272,11 +272,33 @@ them in passing; they are kept as they were on purpose.
   fire whatever is in the bore (`shot` says what). A ball breaks a crate (`CrateDef`, which
   adds its bales to `balesLeft`), goes through bales (`holed`), ends him, and stops at
   anything else. He counts as waiting while he lies in the bore, so the hook is slow.
-- **One egg** (`RUN_LEVELS`, `Carry`, `RUN_STOCK`): the house as one game, from the button on
-  the front card (`?run`). `new Game(level, carry)` starts a room with the cracks, straw and
-  gilt he left the last one with; `game.carry` is what he takes on, which is `balesLeft` plus
-  `salvage` (bales still whole and not a machine's). Anything but the roost ends the egg. The
-  ordinary house, its stars and its roosts are untouched by it.
+- **The Great Egg Run** (`RUN_LEVELS`, `Carry`, `RUN_STOCK`, `RUN_EGGS`, `RUN_POINTS`): the
+  house as one scored game, from the button on the front card (`?run`). `new Game(level,
+  carry)` starts a room with the cracks, straw and gilt the egg left the last one with;
+  `game.carry` is what it takes on, which is `balesLeft` plus `salvage` (bales still whole and
+  not a machine's). The ordinary house, its stars and its roosts are untouched by it.
+  - It was first built as "one egg": anything but the roost ended the run. The user played
+    that and changed it (their words): "let's call it the great egg run. Once you start, you
+    have 15 eggs available and when you use another egg, you start from the top of the room
+    you failed and you don't go all the way back to the top. The goal here is to get through
+    as many rooms as possible with 15 eggs, scoring bonuses for each room transit[ed] and each
+    egg saved along with each hay bale saved when you get to the end." Of the card on a roost:
+    "Instead of showing this, just go right to let him go button with the egg falling right
+    through to the resting place at the top of the floor." And no clock: "I don't think we
+    need to time how long it takes".
+  - So: no card on a roost in the run (`descend()` straight from the loop, with a toast for
+    the bales forked back); a card only for an egg lost (what went wrong, "Next egg"), for the
+    last egg, and for the bottom of the house.
+  - The scoring was left to me: `runScore()` is 100 a room, and at the bottom only, 100 an egg
+    not lost and 10 a bale on the cart. Every finished house beats every unfinished one.
+  - Two rules of mine the user has not seen argued: `nextEgg()` gives the new egg the cart as
+    it was at the top of the room (a lost egg costs the egg, not the straw); and `toppedUp()`
+    makes the cart up to the room's own stack at the top of every room, so nobody has to
+    spend an egg on a room they had too little straw to try. An egg is worth more than the
+    biggest stack, so losing one for the top-up never pays (there is a test).
+  - The run is saved at the top of each room (`saved.eggRun`); when he is let go it is saved
+    as if that egg were already lost, so shutting the page is not a way to have it back.
+  - Asked for next, and not built: a leaderboard, and five-character handles.
   - The user's two conditions when they said to build it: "The rooms need to be recognizable
     to players who have gone through them in normal mode. Too many new complications may
     muddle the game play." So `RUN_LEVELS` is `LEVELS` with `RUN_EXTRAS` added and nothing
@@ -301,9 +323,7 @@ them in passing; they are kept as they were on purpose.
     barrel's run); anywhere a bale on the lid would hang in the line he falls down.
     `npx tsx scripts/rooms.ts run` draws every room with his path, and is how to look.
   - `RUN_STOCK` is 22: a faultless house costs 16 and the four pails 4 (pinned in a test).
-    It has not been played by a person yet; it is the one number to turn.
-  - An egg on a roost is saved (`saved.egg`) and can be gone on with; it is wiped when he is
-    let go, so shutting the page is not a way to have a room again.
+    It is the one number to turn if straw is too tight or too easy.
 - The Stillroom's wall (`TreacleDef`): tiles, and a front that runs down from `y1` at `run`
   metres a second from `after` seconds after he is let go. `aim()` snaps a tap in the panel
   to its tile; the bale sticks (a fixed body, leaning `STUCK_TURN` toward `lean`) only if
@@ -392,7 +412,7 @@ them in passing; they are kept as they were on purpose.
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not
   tick (a hidden tab), and the sky while he is on the hatch; set `__egg.stage.app.timeScale = 0` first, `__egg.restart()` to begin,
   `__egg.enter(1)` to sit him in the second room, `__egg.descend()` to leave a roost,
-  `__egg.oneEgg({ room, carry })` for a one-egg room and `__egg.drive()` to put the scripted player in. Here
+  `__egg.eggRun({ room, carry, eggs })` for a room of the Great Egg Run and `__egg.drive()` to put the scripted player in. Here
   `y` is the house's own height: each room is a `STOREY` (18) lower than the one above.
 - Sound is `src/audio.ts`: synthesised, no files, presentation only.
 - Pages: `.github/workflows/pages.yml` builds `main` to the site root, tag `streets-v1` to

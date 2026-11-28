@@ -29,7 +29,7 @@ npm run dev
 ```
 
 Open [http://127.0.0.1:5180](http://127.0.0.1:5180). Add `?auto` to watch the house played
-properly, `?room=8` to open it at the eighth room, or `?run` to start it with one egg.
+properly, `?room=8` to open it at the eighth room, or `?run` to start the Great Egg Run.
 
 - **Tap** anywhere in the kitchen and a bale is thrown there. It takes about half a second to
   arrive, so tap where he is going to be, not where he is.
@@ -187,15 +187,24 @@ for one pot.
 - **Stars**, for each room: get him through; not a crack on him; bales to spare (one in
   each room).
 
-### One egg
+### The Great Egg Run
 
-**One egg, top to bottom** on the front card is the same fifteen rooms as one game. The hens
-do not mend him and there is no fresh stack of bales: his cracks stay with him, and twenty-two
-bales on a cart are all the straw in the house. At each roost the bales still lying whole in
-the room are forked back on to the cart; one he burst, burned or lost is gone. A third crack,
-the pan, the cat or the hook is the end of that egg, and the card says how many rooms it got
-through. An egg sitting on a roost is kept if the page is shut, and can be gone on with; once
-he is let go it is in play.
+**The Great Egg Run** on the front card is the same fifteen rooms as one game with a score.
+There are fifteen eggs. An egg's cracks stay with it from room to room, and there is one cart
+of straw for the house: twenty-two bales, and at each roost the bales still lying whole in the
+room are forked back on to it. On a roost he does not stop: he drops straight to the hatch of
+the room below and waits there to be let go.
+
+A third crack, the pan, the cat or the hook loses that egg, and the next one starts at the top
+of the same room, whole, with the cart as it was there. The cart is never emptier at the top
+of a room than that room's own stack of bales (the hen makes it up), so no room has to be
+tried with less straw than the ordinary house gives. The run is over at the bottom of the
+house or with the fifteenth egg, and is kept if the page is shut: an egg that had been let go
+counts as lost.
+
+- **Score.** A hundred for every room got through. At the bottom of the house, a hundred for
+  every egg not lost and ten for every bale still on the cart: 3,000 and the straw at most.
+  A house got through always beats one that was not.
 
 Every room is the room it was, and he goes through it the way he always did. Six of them have
 one thing more in them, and nothing else is new:
@@ -234,7 +243,7 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
-                                 #   npx tsx scripts/rooms.ts run mill pantry   (the one-egg rooms)
+                                 #   npx tsx scripts/rooms.ts run mill pantry   (the Great Egg Run's rooms)
 npm run build
 npm run check                    # typecheck, tests and build
 ```

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { BAKEHOUSE, RUN_LEVELS, RUN_STOCK, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
+import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
 import { CUSHION, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
@@ -1642,9 +1642,9 @@ test("every room is done by its plan, whole and with straw to spare", () => {
   }
 });
 
-// ------------------------------------------------------------------ one egg
+// ------------------------------------------------------------------ the Great Egg Run
 
-/** A room of the one-egg house played by its plan, with what he came into it with. With `tip`, a bale goes on every pail first. */
+/** A room of the Great Egg Run played by its plan, with what he came into it with. With `tip`, a bale goes on every pail first. */
 function oneEgg(key: string, carry: Carry, tip = false, plan?: Move[]): { game: Game; events: GameEvent[] } {
   const level = RUN_LEVELS.find((each) => each.key === key)!;
   const game = new Game(level, carry);
@@ -1663,7 +1663,7 @@ function oneEgg(key: string, carry: Carry, tip = false, plan?: Move[]): { game: 
 }
 const NEW_EGG: Carry = { cracks: 0, bales: RUN_STOCK, gilt: false };
 
-test("one egg: the rooms are the same rooms, and a few have one thing more in them", () => {
+test("egg run: the rooms are the same rooms, and a few have one thing more in them", () => {
   assert.equal(RUN_LEVELS.length, LEVELS.length);
   let extras = 0;
   RUN_LEVELS.forEach((level, index) => {
@@ -1682,7 +1682,7 @@ test("one egg: the rooms are the same rooms, and a few have one thing more in th
   assert.equal(extras, 6, "two hampers, two sieves and two pails of limewash");
 });
 
-test("one egg: with nothing put on a pail, every room goes exactly as it does in the ordinary house", () => {
+test("egg run: with nothing put on a pail, every room goes exactly as it does in the ordinary house", () => {
   for (const level of LEVELS) {
     const plain = run(pilot(PLANS[level.key]!()), 60, level).game;
     const one = oneEgg(level.key, NEW_EGG).game;
@@ -1693,7 +1693,7 @@ test("one egg: with nothing put on a pail, every room goes exactly as it does in
   }
 });
 
-test("one egg: he comes into a room with the cracks and the straw he left the last one with", () => {
+test("egg run: he comes into a room with the cracks and the straw he left the last one with", () => {
   const level = RUN_LEVELS[0]!;
   const game = new Game(level, { cracks: 1, bales: 3, gilt: true });
   assert.equal(game.carried, true);
@@ -1705,7 +1705,7 @@ test("one egg: he comes into a room with the cracks and the straw he left the la
   game.dispose();
 });
 
-test("one egg: bales still whole at the roost go down with him; a burst one does not", () => {
+test("egg run: bales still whole at the roost go down with him; a burst one does not", () => {
   const { game, events } = oneEgg("larder", NEW_EGG);
   assert.equal(RUN_STOCK - game.balesLeft, 4);
   assert.equal(count(events, "burst"), 1, "he lands on one and bursts it");
@@ -1715,14 +1715,14 @@ test("one egg: bales still whole at the roost go down with him; a burst one does
   assert.deepEqual(game.carry, { cracks: 0, bales: RUN_STOCK - 2, gilt: false });
 });
 
-test("one egg: a knock that would be a first crack in the ordinary house is the end of an egg that came in with two", () => {
+test("egg run: a knock that would be a first crack in the ordinary house is the end of an egg that came in with two", () => {
   const plan = (): Move[] => stillroomPlan({ cushion: false });
   assert.equal(oneEgg("stillroom", NEW_EGG, false, plan()).game.cracks, 1);
   assert.equal(oneEgg("stillroom", { cracks: 1, bales: 9, gilt: false }, false, plan()).game.cracks, 2);
   assert.equal(oneEgg("stillroom", { cracks: 2, bales: 9, gilt: false }, false, plan()).game.phase, "broken");
 });
 
-test("one egg: gilt takes one knock, of any size, and is gone", () => {
+test("egg run: gilt takes one knock, of any size, and is gone", () => {
   const plan = (): Move[] => stillroomPlan({ cushion: false });
   const { game, events } = oneEgg("stillroom", { cracks: 2, bales: 9, gilt: true }, false, plan());
   assert.equal(game.phase, "home");
@@ -1736,7 +1736,7 @@ test("one egg: gilt takes one knock, of any size, and is gone", () => {
   assert.equal(fall.game.gilt, false);
 });
 
-test("one egg: a hamper is in his way in two rooms, he goes through it without feeling it, and the straw in it is the player's", () => {
+test("egg run: a hamper is in his way in two rooms, he goes through it without feeling it, and the straw in it is the player's", () => {
   for (const key of ["scullery", "bakehouse"]) {
     const { game, events } = oneEgg(key, { cracks: 0, bales: 6, gilt: false });
     const opened = events.flatMap((event) => (event.type === "crate" ? [event] : []));
@@ -1750,7 +1750,7 @@ test("one egg: a hamper is in his way in two rooms, he goes through it without f
   assert.ok(RUN_LEVELS.find((level) => level.key === "gunroom")!.crates.every((crate) => !crate.wicker));
 });
 
-test("one egg: a bale on the gilder's sieve gilds him as he goes under it, and that bale is spent", () => {
+test("egg run: a bale on the gilder's sieve gilds him as he goes under it, and that bale is spent", () => {
   for (const key of ["mill", "pantry"]) {
     const plain = oneEgg(key, NEW_EGG);
     const { game, events } = oneEgg(key, NEW_EGG, true);
@@ -1769,7 +1769,7 @@ test("one egg: a bale on the gilder's sieve gilds him as he goes under it, and t
   }
 });
 
-test("one egg: a bale on the pail of limewash mends one crack as he goes under it; with no crack it mends nothing", () => {
+test("egg run: a bale on the pail of limewash mends one crack as he goes under it; with no crack it mends nothing", () => {
   for (const key of ["cistern", "granary"]) {
     const { game, events } = oneEgg(key, { cracks: 2, bales: RUN_STOCK, gilt: false }, true);
     assert.equal(game.phase, "home", key);
@@ -1782,20 +1782,57 @@ test("one egg: a bale on the pail of limewash mends one crack as he goes under i
   }
 });
 
-test("one egg: the whole house can be done on the straw he starts with, with a bale for every pail and some over", () => {
+test("egg run: the whole house can be done on the cart he starts with, with a bale for every pail and some over", () => {
   for (const tip of [false, true]) {
     let carry = NEW_EGG;
     let least = RUN_STOCK;
+    let made = 0;
     for (const level of RUN_LEVELS) {
-      const { game, events } = oneEgg(level.key, carry, tip);
+      const top = toppedUp(carry, level);
+      made += top.bales - carry.bales;
+      const { game, events } = oneEgg(level.key, top, tip);
       assert.equal(game.phase, "home", `${level.name}${tip ? ", tipping" : ""}`);
       assert.equal(count(events, "empty"), 0, level.name);
       least = Math.min(least, game.balesLeft);
       carry = game.carry;
     }
     assert.equal(carry.cracks, 0);
+    assert.equal(made, 0, "and the hens never have to make the cart up");
     // Played without a fault the house wants sixteen bales, and four more for the four pails.
     assert.equal(RUN_STOCK - least, tip ? 20 : 16);
     assert.ok(least >= 2 && least <= 6, `some over, and not so much that straw is no worry: ${least}`);
+    // What is saved at the bottom is the cart as it stands there.
+    assert.equal(runScore(RUN_LEVELS.length, RUN_EGGS, carry.bales), 15 * RUN_POINTS.room + RUN_EGGS * RUN_POINTS.egg + carry.bales * RUN_POINTS.bale);
   }
+});
+
+test("egg run: the cart is never emptier at the top of a room than the room's own stack, and every room can be done on that", () => {
+  for (const level of RUN_LEVELS) {
+    const top = toppedUp({ cracks: 2, bales: 0, gilt: true }, level);
+    assert.deepEqual(top, { cracks: 2, bales: level.bales, gilt: true }, level.name);
+    assert.equal(toppedUp({ cracks: 0, bales: 30, gilt: false }, level).bales, 30, `${level.name}: a full cart is left alone`);
+    assert.equal(oneEgg(level.key, toppedUp({ cracks: 0, bales: 0, gilt: false }, level)).game.phase, "home", level.name);
+  }
+});
+
+test("egg run: the next egg is whole and ungilded, and has the cart as it was at the top of the room", () => {
+  assert.deepEqual(nextEgg({ cracks: 2, bales: 7, gilt: true }), { cracks: 0, bales: 7, gilt: false });
+  // Straw thrown by the egg that was lost is not lost with it.
+  const top = toppedUp({ cracks: 0, bales: 9, gilt: false }, RUN_LEVELS[0]!);
+  const lost = oneEgg("larder", top, false, larderPlan(GOOD_DROP, true, false));
+  assert.equal(lost.game.phase, "broken");
+  assert.ok(lost.game.balesLeft < 9);
+  assert.equal(nextEgg(top).bales, 9);
+});
+
+test("egg run: a room got through is a hundred; eggs and straw are counted only at the bottom of the house", () => {
+  assert.equal(runScore(0, 0, 0), 0);
+  assert.equal(runScore(7, 0, 0), 700);
+  assert.equal(runScore(7, 5, 9), 700, "nothing is saved until he is home");
+  assert.equal(runScore(15, 1, 0), 1600);
+  assert.equal(runScore(15, 15, 6), 3060);
+  // Every house got through beats every one that was not, and an egg is worth more than the straw it could buy.
+  assert.ok(runScore(15, 1, 0) > runScore(14, 15, 99));
+  const most = Math.max(...RUN_LEVELS.map((level) => level.bales));
+  assert.ok(RUN_POINTS.egg > most * RUN_POINTS.bale, "losing an egg to have the hen make the cart up never pays");
 });
