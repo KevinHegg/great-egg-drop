@@ -3,7 +3,8 @@ import { Sound } from "./audio";
 import { Stage } from "./render/stage";
 import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
-import { gameLink, prepare, share, type CardSpec } from "./share";
+import { share } from "./share";
+import { beatFrom } from "./share-link";
 
 const STORAGE_KEY = "eggscape:kitchen:v2";
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -78,18 +79,19 @@ function save(): void {
 const saved = load();
 const auto = new URLSearchParams(location.search).has("auto");
 /**
- * `?beat=3325` is how a shared score arrives: the link under a challenge card. It is kept, so
- * that the run it is answered with can say whether it did; and taken off the address, so that
- * the page opened again later is the game and not the challenge.
+ * A shared score arrives by the link of a challenge: a page of its own, `beat/3325/`, which is
+ * this game under another name, or `?beat=3325` on the game's own address. It is kept, so that
+ * the run it is answered with can say whether it did; and taken off the address, so that the
+ * page opened again later is the game and not the challenge.
  */
-const arrived = dared(new URLSearchParams(location.search).get("beat"));
+const arrived = dared(beatFrom(location.pathname) ?? new URLSearchParams(location.search).get("beat"));
 if (arrived !== null) {
   saved.dare = arrived;
   save();
   const rest = new URLSearchParams(location.search);
   rest.delete("beat");
   const query = rest.toString();
-  history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}`);
+  history.replaceState(null, "", `${beatFrom(location.pathname) === null ? location.pathname : import.meta.env.BASE_URL}${query ? `?${query}` : ""}`);
 }
 /** `?run` starts the Great Egg Run straight away, and opens it for good: the way in for testing. */
 const single = new URLSearchParams(location.search).has("run");
@@ -469,7 +471,6 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
-  warm(inviteCard());
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
   one.disabled = !saved.runOpen;
@@ -975,7 +976,8 @@ function coach(current: Game): void {
     const stairs = current.bales.filter((bale) => bale.stuck).length;
     const thrown = current.incoming.length > 0;
     if (stairs === 0 && !thrown && wall.front < def.y1 - 0.5 && egg.y > def.y1) hint("stair", "Now: a bale on the treacle, under the end of his shelf. It will stick there");
-    if (stairs > 0 && stairs < 3 && !thrown && egg.y > def.y0 + 1 && egg.x < def.x1) hint(`stair${stairs}`, "Next stair: one tile along and lower down, as soon as the treacle is there");
+    // Said once: the treacle is far enough ahead of him now for the rest of the stair to go down one after another.
+    if (stairs > 0 && stairs < 3 && !thrown && egg.y > def.y0 + 1.8 && egg.x < def.x1) hint("stairs", "Next stairs: each a tile along and a step lower. No need to wait for him");
   }
   // In the yard, each bale goes after its own pot: as soon as the next one there cannot come before he is past.
   if (current.level.key === "yard") {
@@ -1264,43 +1266,28 @@ function showDare(score: number): void {
 
 // ------------------------------------------------------------------ sharing
 
-const inviteCard = (): CardSpec => ({ kind: "invite", link: gameLink() });
-/** The score card of the run that has just ended, while its card is up. */
-let scoreCard: CardSpec | null = null;
-
-/** Have a share card made before it is asked for: a phone opens its share sheet only just after a tap. */
-function warm(spec: CardSpec): void {
-  setTimeout(() => void prepare(spec).catch(() => undefined), 800);
-}
+/** The score of the run that has just ended, while its card is up: what its button shares. */
+let scored: number | null = null;
 
 /** The button that shares a score is there only on the card that ends a run, and only for a run that scored. */
-function offerScore(spec: CardSpec | null): void {
-  scoreCard = spec;
+function offerScore(score: number | null): void {
+  scored = score;
   const button = $("share-score");
-  button.hidden = spec === null;
+  button.hidden = score === null;
   button.textContent = "Share score";
-  if (spec) warm(spec);
 }
 
-/** Share a card from a button, and say on the button how it went. */
-async function send(button: HTMLButtonElement, spec: CardSpec, label: string): Promise<void> {
+/** Share the game from a button, or a score to beat; and say on the button how it went, where there was no sheet to say it. */
+async function send(button: HTMLButtonElement, label: string, score?: number): Promise<void> {
   sound.unlock();
   if (button.dataset.busy) return;
   button.dataset.busy = "yes";
-  // A browser that would not open its share sheet for a card that was ready is not going to:
-  // the card is saved and the words copied instead.
-  const how = await share(spec, button.dataset.refused === "yes");
+  // Nothing is waited for before this: a phone opens its share sheet only in answer to a tap.
+  const how = await share(score);
   delete button.dataset.busy;
-  // The card was not ready when it was asked for, and the phone will not open its sheet so
-  // long after the tap: it is ready now, and another tap sends it.
-  if (how === "again") {
-    button.dataset.refused = "yes";
-    button.textContent = "Tap to send";
-    return;
-  }
-  delete button.dataset.refused;
-  button.textContent = how === "saved" ? "Saved, link copied" : how === "failed" ? "Could not share" : label;
-  if (how === "saved" || how === "failed") setTimeout(() => (button.textContent = label), 2600);
+  if (how !== "copied" && how !== "failed") return;
+  button.textContent = how === "copied" ? "Link copied" : "Could not share";
+  setTimeout(() => (button.textContent = label), 2600);
 }
 
 /** Put the card up; and if he is home, look low enough to see him on the nest above it. */
@@ -1336,7 +1323,7 @@ function runOver(title: string, line: string, rooms: number, eggs: number, bales
   saved.eggRun = null;
   save();
   // A run that scored can be sent to someone to beat.
-  offerScore(score > 0 ? { kind: "challenge", link: gameLink(), score, rooms, eggs: done ? eggs : 0, bales: done ? bales : 0 } : null);
+  offerScore(score > 0 ? score : null);
   $("result-stars").hidden = true;
   $("result-eyebrow").textContent = "The Great Egg Run";
   $("result-title").textContent = title;
@@ -1690,7 +1677,6 @@ function drawMap(): void {
 
 function openMap(): void {
   sound.unlock();
-  warm(inviteCard());
   drawMap();
   const live = run && saved.eggRun ? run : null;
   $("map-eyebrow").textContent = live ? `The Great Egg Run · ${some(live.eggs, "egg")} · ${some(live.carry.bales, "bale")}` : "Fifteen rooms, one under another";
@@ -1764,10 +1750,10 @@ $("other").addEventListener("click", () => act($("other").dataset.does));
 for (const button of Array.from(document.querySelectorAll("button.sound"))) button.addEventListener("click", toggleSound);
 for (const button of Array.from(document.querySelectorAll("button.map"))) button.addEventListener("click", openMap);
 $("map-back").addEventListener("click", closeMap);
-$("share-game").addEventListener("click", () => void send($("share-game") as HTMLButtonElement, inviteCard(), "Share the game"));
-$("map-share").addEventListener("click", () => void send($("map-share") as HTMLButtonElement, inviteCard(), "Share"));
+$("share-game").addEventListener("click", () => void send($("share-game") as HTMLButtonElement, "Share the game"));
+$("map-share").addEventListener("click", () => void send($("map-share") as HTMLButtonElement, "Share"));
 $("share-score").addEventListener("click", () => {
-  if (scoreCard) void send($("share-score") as HTMLButtonElement, scoreCard, "Share score");
+  if (scored !== null) void send($("share-score") as HTMLButtonElement, "Share score", scored);
 });
 /** Giving a run up takes two taps: the first asks, and the asking lapses after a few seconds. */
 let quitArmed = 0;

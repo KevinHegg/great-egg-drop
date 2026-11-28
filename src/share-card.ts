@@ -1,30 +1,18 @@
 /**
  * The share cards, drawn. There are two: an invitation to the game, and a challenge to beat a
  * score in the Great Egg Run. Each is a small card with one small scene in a window: a part of
- * the game standing for the whole of it, so that the animation is a few hundred kilobytes and
- * not a few thousand.
+ * the game standing for the whole of it, so that a few seconds of it is a small file.
  *
- * Everything on a card but the scene in its window is drawn here, on a canvas, by the same code
- * on the player's phone as in the tool that makes the animations (`share-build.ts`). So what a
- * card says can be the player's own score and the game's own address, and the frames that move
- * can be made once and kept with the game.
+ * This is not part of the game: only the tool that makes the cards (`share-build.ts`) draws
+ * them. A card is the picture a shared link is shown with, and what is under it there, the
+ * page's name and address, is not drawn here. So a challenge's card does not say the score:
+ * the name of its page does (`share-link.ts`).
  */
+import { LEVELS, RUN_EGGS, RUN_STOCK } from "./sim/kitchen";
 
 export type CardKind = "invite" | "challenge";
 
-export interface CardSpec {
-  kind: CardKind;
-  /** The game's address as it is written at the foot of the card: no `https://`, no slash at the end. */
-  link: string;
-  /** A challenge: what the run scored, the rooms it got through, and (for a whole house) the eggs and bales left. */
-  score?: number;
-  rooms?: number;
-  eggs?: number;
-  bales?: number;
-}
-
 export const CARD = { w: 400, h: 500 };
-export const ROOMS = 15;
 
 /** Where the window with the scene in it is, on each card. */
 export const WINDOW: Record<CardKind, { x: number; y: number; w: number; h: number }> = {
@@ -45,22 +33,6 @@ export const UI = '"Barlow Condensed", "Arial Narrow", sans-serif';
 export const FACES = [`700 46px ${DISPLAY}`, `400 19px ${DISPLAY}`, `700 13px ${UI}`, `600 12px ${UI}`];
 
 export type Part = [text: string, colour: string];
-
-const some = (count: number, one: string): string => `${count.toLocaleString("en")} ${one}${count === 1 ? "" : "s"}`;
-
-/** What a challenge says under its window: the whole of a house got to the bottom of, or how far a run got. */
-export function tally(spec: CardSpec): string {
-  const rooms = Math.max(0, Math.min(ROOMS, spec.rooms ?? 0));
-  if (rooms < ROOMS) return `${rooms} of ${ROOMS} rooms got through`;
-  return `All ${ROOMS} rooms · ${some(spec.eggs ?? 0, "egg")} left · ${some(spec.bales ?? 0, "bale")} left`;
-}
-
-/** The words that go with a card: they end with the address, so that it is what sits under the picture. */
-export function shareText(spec: CardSpec, url: string): string {
-  if (spec.kind === "invite") return `The Great Egg Drop: the Egg King falls, and all you can do is throw straw. ${url}`;
-  const score = (spec.score ?? 0).toLocaleString("en");
-  return `I scored ${score} on the Great Egg Run (${tally(spec).toLowerCase()}). Can you beat it? ${url}`;
-}
 
 export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
@@ -108,10 +80,11 @@ function counted(text: string): Part[] {
 }
 
 /**
- * Draw a card. `scene` is the picture for its window, the window's own size, or nothing for a
- * window left empty.
+ * Draw a card. `link` is the game's address as it is written at the foot: no `https://`, no
+ * slash at the end. `scene` is the picture for its window, of any size, or nothing for a window
+ * left empty. The card is drawn `CARD` big: to have it bigger, scale the canvas first.
  */
-export function drawCard(ctx: CanvasRenderingContext2D, spec: CardSpec, scene: CanvasImageSource | null): void {
+export function drawCard(ctx: CanvasRenderingContext2D, kind: CardKind, link: string, scene: CanvasImageSource | null): void {
   const { w, h } = CARD;
   ctx.save();
   ctx.fillStyle = DARK;
@@ -138,31 +111,31 @@ export function drawCard(ctx: CanvasRenderingContext2D, spec: CardSpec, scene: C
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.stroke();
-  line(ctx, [[spec.kind === "challenge" ? "YOUR TURN. PLAY FREE IN YOUR BROWSER" : "PLAY FREE IN YOUR BROWSER", "#cfc3a6"]], w / 2, foot + 19, `600 12px ${UI}`, 2.2);
+  line(ctx, [[kind === "challenge" ? "YOUR TURN. PLAY FREE IN YOUR BROWSER" : "PLAY FREE IN YOUR BROWSER", "#cfc3a6"]], w / 2, foot + 19, `600 12px ${UI}`, 2.2);
   // A long address is written smaller, so that it always fits.
   let size = 21;
   ctx.font = `700 ${size}px ${UI}`;
-  while (size > 12 && ctx.measureText(spec.link).width + spec.link.length * 0.6 > w - 44) {
+  while (size > 12 && ctx.measureText(link).width + link.length * 0.6 > w - 44) {
     size -= 1;
     ctx.font = `700 ${size}px ${UI}`;
   }
-  line(ctx, [[spec.link, GOLD]], w / 2, foot + 41, `700 ${size}px ${UI}`, 0.6);
+  line(ctx, [[link, GOLD]], w / 2, foot + 41, `700 ${size}px ${UI}`, 0.6);
 
   // The window, and the scene in it.
-  const win = WINDOW[spec.kind];
+  const win = WINDOW[kind];
   ctx.save();
   rounded(ctx, win.x, win.y, win.w, win.h, 6);
   ctx.clip();
   ctx.fillStyle = "#f6deb0";
   ctx.fillRect(win.x, win.y, win.w, win.h);
-  if (scene) ctx.drawImage(scene, win.x, win.y);
+  if (scene) ctx.drawImage(scene, win.x, win.y, win.w, win.h);
   ctx.restore();
   rounded(ctx, win.x, win.y, win.w, win.h, 6);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  if (spec.kind === "invite") {
+  if (kind === "invite") {
     const left = win.x + win.w + 17;
     line(ctx, [["FIFTEEN ROOMS.", LAPIS]], left, 118, `700 13px ${UI}`, 1.8, "left");
     line(ctx, [["ONE FALLING KING.", LAPIS]], left, 135, `700 13px ${UI}`, 1.8, "left");
@@ -175,8 +148,8 @@ export function drawCard(ctx: CanvasRenderingContext2D, spec: CardSpec, scene: C
     line(ctx, [["throw straw.", INK]], left, 391, `400 19px ${DISPLAY}`, 0, "left");
   } else {
     line(ctx, [["THE GREAT EGG DROP · A CHALLENGE", LAPIS]], w / 2, 37, `700 13px ${UI}`, 1.8);
-    line(ctx, [["Beat ", INK], [(spec.score ?? 0).toLocaleString("en"), VERMILION]], w / 2, 79, `700 46px ${DISPLAY}`);
-    line(ctx, counted(tally(spec)), w / 2, 369, `700 17px ${UI}`, 0.9);
+    line(ctx, [["Beat ", INK], ["my score", VERMILION]], w / 2, 79, `700 46px ${DISPLAY}`);
+    line(ctx, counted(`${LEVELS.length} rooms · ${RUN_EGGS} eggs · ${RUN_STOCK} bales of straw`), w / 2, 369, `700 17px ${UI}`, 0.9);
     line(ctx, [["Can you beat it?", INK]], w / 2, 404, `700 26px ${DISPLAY}`);
   }
   ctx.restore();

@@ -166,11 +166,12 @@ there after the ball has gone by. Then a gap in the floor.
 
 The Stillroom has no shelves. Under the hatch there is a stub and then nothing, down to a pan
 as long as the floor. But the wall is tiled, and treacle runs down the tiles from a trough,
-starting a little after he is let go: a bale thrown at a tile the treacle has covered sticks
+starting almost as he is let go: a bale thrown at a tile the treacle has covered sticks
 there, leaning down towards the cupboard in the corner, and what lands on it wallows down it
-and off the low end. So his way is a stair of stuck bales, laid as he goes, because the
-treacle is only a little ahead of him; a bale thrown at a dry tile falls in the pan. The last
-stair drops him in at the cupboard, whose floor is as hard as any: a bale there too.
+and off the low end. So his way is a stair of stuck bales, laid from the top down as the
+treacle gets to each tile, and it runs well ahead of him: the first two stairs can be down
+before he is off the stub. A bale thrown at a dry tile falls in the pan. The last stair drops
+him in at the cupboard, whose floor is as hard as any: a bale there too.
 
 The Yard is the last room, and it is out of doors: the Queen is throwing the kitchen after
 him. In three places a pot comes down every four seconds, and they keep time before he is
@@ -240,16 +241,27 @@ four more buy all four pails.
 
 ## Sharing
 
-Two animated cards can be sent from the game, each with a line of words under it that ends in
-the game's address:
+What is shared is a link, and nothing else. A phone's messages show a link as one card: the
+page's own picture, playing if it is a film, with the page's name and address under it. That
+card is the share card. (A picture sent with a link is a second card, and a line of words a
+third: that is what was sent at first, and it was three bubbles.)
 
-- **The invitation** ("Share the game" on the front card, "Share" on the map): the King tips
-  off the larder shelf, a bale lands on the ledge, and he comes down in it.
+- **The invitation** ("Share the game" on the front card, "Share" on the map) is the game's
+  own address. Its card: the King tips off the larder shelf, a bale lands on the ledge, and he
+  comes down in it. Under it: "The Great Egg Drop".
 - **The challenge** ("Share score", beside "Run again" on the card that ends a Great Egg Run
-  that scored): he rolls into the Empress Hen's nest, under "Beat 3,325" and what the run got.
+  that scored) is the address of a page for that score, `beat/3325/`. Its card: he rolls into
+  the Empress Hen's nest, under "Beat my score". Under it: "Beat 3,325 on the Great Egg Run".
 
-The address under a challenge ends in `?beat=3325`, and the game opens on a card for it
-instead of the front card. What that card says depends on who has followed the link:
+A card under a link can say only what the page at the link says of itself, and this is a site
+of plain files, so there is a page for every score a run can end on: every twenty-fifth up to
+6,000. `scripts/beat-pages.ts` makes them when the game is built, in `dist/beat/`. Each is the
+game itself with other `og:` lines, and not a page that sends the visitor on. The card on a
+challenge does not say the score, since one film serves them all: the name under it does.
+
+The game opened as one of those pages (or with `?beat=3325` on its own address, which is how
+a score with no page is sent) opens on a card for the challenge instead of the front card.
+What that card says depends on who has followed the link:
 
 - **the house not yet finished:** what opens the Great Egg Run (all fifteen rooms, any stars,
   and how many are done), and a button into the kitchen;
@@ -259,19 +271,21 @@ instead of the front card. What that card says depends on who has followed the l
 Each has "To the front door" as well. The score is kept, so the card that ends the next run
 says whether it was beaten, and by how much it fell short if not.
 
-A card is a GIF of about 150 to 220 KB. Each shows one small scene with a camera that does
-not move, so a frame keeps only what is different from the one before. The first frame is
-drawn on the player's phone, with their score and the address the game is being played at
-(`src/share-card.ts`, `src/share.ts`); the frames that move are made beforehand and kept in
-`public/share/`. To make them again, after a change to a room or to the cards:
+Where there is no share sheet (a desktop browser), the link is copied instead.
+
+Each card is a still (`public/share/<kind>.png`, the `og:image`) and a film of three to five
+seconds (`<kind>.mp4`, the `og:video`: H.264, 800 by 1000, 300 to 500 KB). Each shows one
+small scene with a camera that does not move. To make them again, after a change to a room or
+to the cards (`src/share-card.ts`, `src/share-build.ts`, `src/share-mp4.ts`):
 
 ```bash
 npm run dev                      # in one terminal
-npm run share:cards              # in another: plays the scenes in headless Chrome
+npm run share:cards              # in another: plays the scenes in headless Chrome, which encodes them
 ```
 
-`public/share/card.png` is the still a pasted link is shown with; the address in the
-`og:` tags of `index.html` has to be changed by hand if the game moves.
+`public/share/card.png` is the wide still, for the places that want one (`twitter:image`). The
+address in the `og:` lines of `index.html` and at the foot of the cards (`share-build.ts`) has
+to be changed by hand if the game moves, and the cards made again.
 
 ## Development
 

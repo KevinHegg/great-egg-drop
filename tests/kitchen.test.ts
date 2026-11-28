@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, roosted, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
-import { shareText, tally } from "../src/share-card";
+import { BEAT, beatFrom, beatPage, beatTitle, shareUrl } from "../src/share-link";
 import { CUSHION, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
@@ -1611,7 +1611,7 @@ test("stillroom: without the bale in the cupboard he is home with a crack", () =
   game.dispose();
 });
 
-test("stillroom: every bale thrown at once never does it, and each stair has two seconds to be thrown in", () => {
+test("stillroom: every bale thrown at once never does it; each stair has long to be thrown in, and the first two before he is off the stub", () => {
   for (let at = 0; at <= 10; at += 0.25) assert.ok(!done(STILLROOM, stillroomPlan({ stairs: [at, at, at], cushion: at })), `all four at ${at}s`);
   let last = 0;
   for (let index = 0; index < 3; index += 1) {
@@ -1620,10 +1620,25 @@ test("stillroom: every bale thrown at once never does it, and each stair has two
       stairs[index] = at;
       return stillroomPlan({ stairs });
     }, 9);
-    assert.ok(span[0] > 0 && span[1] - span[0] >= 2, `stair ${index + 1}: ${span}`);
+    assert.ok(span[0] > 0 && span[1] - span[0] >= 2.75, `stair ${index + 1}: ${span}`);
     assert.ok(span[0] > last, "each is later than the one before");
+    // He is off the stub three and a half seconds after he is let go.
+    if (index < 2) assert.ok(span[0] <= 2, `stair ${index + 1} can be down before he is: ${span}`);
     last = span[0];
   }
+});
+
+test("stillroom: the treacle runs to the kerb of the jam pan, and a stair can end on the bottom row of tiles", () => {
+  const wall = STILLROOM.treacles[0]!;
+  assert.equal(wall.rows, 7);
+  const low = timed(STILLROOM, pilot(stillroomPlan({ tiles: [[1, 1], [2, 3], [4, 6]] })));
+  assert.equal(low.game.phase, "home");
+  assert.equal(low.game.cracks, 0);
+  const last = tile(4, 6);
+  assert.ok(low.game.bales.some((bale) => bale.stuck && Math.abs(bale.x - last.x) < 0.01 && Math.abs(bale.y - last.y) < 0.01), "the last stair is on the bottom row");
+  // It is all down in under six seconds, where it took seven to run a row less.
+  assert.ok(wall.after + (wall.y1 - wall.y0) / wall.run < 6);
+  low.game.dispose();
 });
 
 test("the house is fifteen rooms, each under the last, and only the bottom one is home", () => {
@@ -1835,15 +1850,31 @@ test("egg run: an egg that gets to the roost gilded is an egg more, and the hen 
   assert.equal(runScore(15, RUN_EGGS + 2, 0), 15 * RUN_POINTS.room + (RUN_EGGS + 2) * RUN_POINTS.egg);
 });
 
-test("share cards: a challenge says the whole of a house got through, or how far a run got; and the address comes last", () => {
-  const link = "example.org/game";
-  assert.equal(tally({ kind: "challenge", link, score: 3325, rooms: 15, eggs: 17, bales: 5 }), "All 15 rooms · 17 eggs left · 5 bales left");
-  assert.equal(tally({ kind: "challenge", link, score: 1625, rooms: 15, eggs: 1, bales: 1 }), "All 15 rooms · 1 egg left · 1 bale left");
-  assert.equal(tally({ kind: "challenge", link, score: 900, rooms: 9 }), "9 of 15 rooms got through");
-  const words = shareText({ kind: "challenge", link, score: 3325, rooms: 15, eggs: 17, bales: 5 }, "https://example.org/game/");
-  assert.match(words, /^I scored 3,325 on the Great Egg Run/);
-  assert.ok(words.endsWith(" https://example.org/game/"), "the address is the last thing in it");
-  assert.ok(shareText({ kind: "invite", link }, "https://example.org/game/").endsWith(" https://example.org/game/"));
+test("sharing: what is shared is a link alone, and a challenge's link is a page with the score in its name", () => {
+  const base = "https://example.org/game/";
+  assert.equal(shareUrl(base), base);
+  assert.equal(shareUrl(base, 3325), "https://example.org/game/beat/3325/");
+  assert.equal(beatTitle(3325), "Beat 3,325 on the Great Egg Run");
+  // And the game knows the score again from the page it is opened as.
+  assert.equal(beatFrom("/game/beat/3325/"), 3325);
+  assert.equal(beatFrom("/game/beat/3325"), 3325);
+  assert.equal(beatFrom("/game/"), null);
+  assert.equal(beatFrom("/game/beat/"), null);
+  // A score no run ends on has no page, and goes on the end of the game's own address.
+  assert.equal(beatPage(3310), null);
+  assert.equal(beatPage(0), null);
+  assert.equal(shareUrl(base, 3310), "https://example.org/game/?beat=3310");
+  assert.equal(shareUrl(base, BEAT.top + BEAT.step), `https://example.org/game/?beat=${BEAT.top + BEAT.step}`);
+});
+
+test("sharing: there is a page for every score a run can end on", () => {
+  // Everything a run is paid in is a whole number of bales' worth.
+  for (const points of Object.values(RUN_POINTS)) assert.equal(points % BEAT.step, 0);
+  // The most a run could ever score: every room, an egg more gilded home from each, and more straw than a cart ever held.
+  const most = runScore(LEVELS.length, RUN_EGGS + LEVELS.length, RUN_STOCK * 2);
+  assert.ok(most <= BEAT.top, `${most} is over the top page`);
+  assert.equal(beatPage(runScore(15, 15, 6)), "beat/3150/");
+  assert.equal(beatPage(100), "beat/100/");
 });
 
 test("egg run: the next egg is whole and ungilded, and has the cart as it was at the top of the room", () => {

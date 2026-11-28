@@ -15,8 +15,9 @@ The Bakehouse, The Pastry, The Pantry, The Granary, The Breakfast Room, The Gun 
 Stillroom and The Yard, built to find out whether that one verb is fun,
 how one room hands him on to the next, and whether a room can bring a new contraption without
 a new control. The user's verdict on the Larder alone: "This is good."; on the first two
-rooms: "These are playing well."; on the first nine: "These all play well." The Breakfast
-Room, the Gun Room and the Stillroom have not been played by the user yet.
+rooms: "These are playing well."; on the first nine: "These all play well."; on the
+Stillroom: "a little too fiddly" (eased since; see its notes below). There is no verdict yet
+on the Breakfast Room or the Gun Room.
 
 Two earlier games are frozen and published beside this one. Do not merge them back or change
 them in passing; they are kept as they were on purpose.
@@ -353,20 +354,37 @@ them in passing; they are kept as they were on purpose.
       a link to the game itself"; the user has "had some luck with animated GIFs"). The first
       mockups were whole rooms with a following camera and came to 1.5 to 2 MB: "quite
       large ... think about synecdoche". So each card is one small scene with a still camera.
-      - How it is put together is in the head of `src/share.ts`. The rule that keeps it right:
-        frames after the first touch nothing outside the card's window (`share-build.ts`
-        forces that), because what is written round the window is drawn on the phone and is
-        not what the builder wrote there. A canvas also draws its letters slightly differently
-        the first time, which is why the builder draws one frame and throws it away.
-      - `share-build.ts` is not in the game's bundle; nothing may import it but the script.
-        It needs the window 1000 by 1100: at that shape the whole room is in view and the
-        camera does not move. Its crops are in that window's pixels and want redoing if a
-        room's furniture moves.
-      - A phone opens its share sheet only just after a tap, so cards are made ahead of time
-        (`warm()`): the invitation when the front card or the map is up, the score when a run
-        ends. A sheet refused once says "Tap to send"; refused again, the card is saved and
-        the words copied.
-      - The challenge's link is `?beat=<score>`, and what it opens is the user's design: "a
+      - The first build sent a GIF made on the phone, with words that ended in the link.
+        The user tried it in Messages and got three bubbles (the words, a preview of the link,
+        the GIF): "I would rather have just one card (the second animated card) with the link
+        below it like in the top card." A web page cannot hang a link under a picture it
+        sends, so now only the link is sent, and the card is what Messages draws for it: the
+        page's `og:video` (a small MP4 of the card) over its `og:image` (a still of the
+        same), with `og:title` and the address under it. See the head of `src/share-link.ts`.
+        Do not put words or a file back in the `navigator.share` call: each is a bubble more.
+      - Not known, because it cannot be tried from here: whether Messages plays the film by
+        itself or shows the still with a play button. Apple's notes say a small MP4 given
+        outright in `og:video` plays in the card; older reports say a GIF in `og:image` shows
+        its first frame only, which is why it is a film and not a GIF. Ask the user what
+        they saw before building on it.
+      - Because one film serves every challenge, its card says "Beat my score" and the score
+        is in the page's name, which is the line under the card. That is why there is a page
+        a score (`scripts/beat-pages.ts`, run by `npm run build`): the game itself under
+        other `og:` lines, never a redirect, since whatever draws the card may follow one.
+        The script changes named lines of the built `index.html` and fails loudly if one is
+        not there exactly once. A test pins that the top page (6,000) is over anything a run
+        can score.
+      - `share-build.ts`, `share-card.ts` and `share-mp4.ts` are not in the game's bundle;
+        nothing may import them but the script. The builder needs the window 1000 by 1100:
+        at that shape the whole room is in view and the camera does not move. Its crops are
+        in that window's pixels and want redoing if a room's furniture moves. The MP4 is
+        written by hand (`share-mp4.ts`, one track, every frame 60 ms, baseline H.264 from
+        the browser's own `VideoEncoder`); `avconvert` and `qlmanage -t` on a Mac say
+        whether Apple's players will read what it wrote.
+      - The share call is made straight from the tap with nothing awaited before it: a phone
+        opens its share sheet only in answer to one.
+      - The challenge's link is `beat/<score>/` (or `?beat=<score>`, which still works and
+        is what a score with no page gets), and what it opens is the user's design: "a
         dialog that distinguishes people who have finished from those who have not", the
         latter told to "complete all 15 floors to open up the challenge", the former given
         "the option to start the great egg run or to go to the default pop-up menu". For
@@ -375,8 +393,8 @@ them in passing; they are kept as they were on purpose.
         card; `saved.dare` keeps the score until a run beats it, and `runOver()` adds the row
         that says how the run did against it. The run stays locked for those who have not
         finished: the link opens nothing for them.
-      - Sharing has been tried only against a stand-in share sheet in headless Chrome, never
-        on a real iPhone.
+      - The link-only share has been tried only against a stand-in share sheet in headless
+        Chrome; the user's own try on an iPhone was of the build before it.
     - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since
       a name that wraps ("The Breakfast Room") made the bar taller and the brief was cut off.
   - Asked for next, and not built: a leaderboard, and five-character handles.
@@ -414,6 +432,15 @@ them in passing; they are kept as they were on purpose.
     zig-zag of bales leaning both ways (one bale bursting under him did the room); placing
     by exact position (too fine for a thumb, hence tiles).
   - Two-bale stairs exist and are meant to: they are harder to find than the three-bale one.
+  - The user played it and found it "a little too fiddly": "start the treacle sooner or if
+    that's not possible make it flow a bit faster or a bit of both. Let the treacle curtain
+    flow down a little more on the wall." It was `after: 0.9, run: 0.8` over six rows, and
+    each stair could be thrown only in the two seconds or so after the treacle reached its
+    tile. It is `after: 0.3, run: 1` over seven rows: the windows are 0.25 to 3 s, 1.75 to
+    5.75 s and 3.5 to 7.25 s (he is off the stub at 3.6 s), and the count of three-bale
+    stairs that get him home whole went from 33 to 77. `run: 1.1` or more lets all four
+    bales be thrown at one moment (at 3 s), which a test forbids: the stair is still laid
+    from the top down. If it wants to be easier yet, start it sooner before running it faster.
 - Blocks with the look `bare` collide and are not drawn: the machine they belong to draws them.
 - New rooms have no mines, on purpose: the user said a thing repeated loses its surprise.
 - The map (`drawMap` in `src/main.ts`) is drawn from the `LevelDef`s, so a new room is on it

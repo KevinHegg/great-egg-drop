@@ -2364,11 +2364,14 @@ export const GUNROOM: LevelDef = lowered(GUNROOM_HERE, STOREY * 12);
 const stillAt = (x: number): number => 29.75 - 0.36 * (x + 4);
 const STILL_END = -2.3;
 /**
- * The treacle, down the tiled wall beside the cupboard, from under the stub. It is let go a
- * little after he is and runs down ahead of him, but only a little way ahead: if he falls, he
- * is past it, and the wall under him is dry.
+ * The treacle, down the tiled wall beside the cupboard, from under the stub to the kerb of the
+ * jam pan. It is let go almost as he is, and runs down well ahead of him: the first two stairs
+ * can be stuck before he is off the stub, and the third as he comes to the first. It was let go
+ * later and ran slower, and each stair had two seconds to be thrown in from the moment the
+ * treacle got to its tile: too fiddly. It is still not there all at once, so the stair is laid
+ * from the top down.
  */
-const TREACLE = { x0: -3.6, x1: 0.9, y0: 22.5, y1: 27.3, cols: 5, rows: 6, lean: 1 as const, after: 0.9, run: 0.8 };
+const TREACLE = { x0: -3.6, x1: 0.9, y0: 21.7, y1: 27.3, cols: 5, rows: 7, lean: 1 as const, after: 0.3, run: 1 };
 /**
  * The cupboard in the corner, which the roost is at the bottom of. Its top is a shelf of jars,
  * which falls to the wall so that nothing which comes down on it rolls off; its floor is a
@@ -2389,8 +2392,8 @@ const JAM = { x0: -3.9, x1: CUPBOARD.x0 - 0.3, y: 17.6, pan: 15.4 };
  * the treacle has run over sticks there, leaning down towards the cupboard in the corner, and
  * what lands on it wallows down it and off the low end. His way is a stair of them, each a
  * step along from the last and no more than a bale's fall below it, and the last under the
- * edge of the cupboard's shelf. The treacle is only a little way ahead of him, so the stair is
- * laid as he goes. The cupboard's floor is as hard as any other. Five bales.
+ * edge of the cupboard's shelf. The treacle runs down ahead of him, so the stair is laid from
+ * the top. The cupboard's floor is as hard as any other. Five bales.
  */
 const STILLROOM_HERE: LevelDef = {
   key: "stillroom",

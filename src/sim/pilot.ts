@@ -267,7 +267,7 @@ export function tile(col: number, row: number): { x: number; y: number } {
 
 /** The stair the stillroom's plan lays, and where its cushion goes: on the cupboard's floor. */
 export const STAIR: Array<[number, number]> = [[2, 0], [3, 2], [4, 4]];
-export const CUSHION = { x: 2, y: STILLROOM.treacles[0]!.y0 + 0.1 };
+export const CUSHION = { x: 2, y: STILLROOM.treacles[0]!.y1 - 4.7 };
 
 /**
  * The fourteenth screen played properly: three bales stuck to the wall as a stair, each as soon
