@@ -290,7 +290,11 @@ them in passing; they are kept as they were on purpose.
     the bales forked back); a card only for an egg lost (what went wrong, "Next egg"), for the
     last egg, and for the bottom of the house.
   - The scoring was left to me: `runScore()` is 100 a room, and at the bottom only, 100 an egg
-    not lost and 10 a bale on the cart. Every finished house beats every unfinished one.
+    not lost and, since the user asked for it ("increase the bonus for unused bales from 10 to
+    50"), 50 a bale on the cart. Every finished house beats every unfinished one. At 50 an
+    egg is worth only two bales, and because `nextEgg()` gives the straw back, losing an egg
+    on purpose after wasting three or more bales in a room now scores better than going on.
+    The user has been told; no rule has been changed for it.
   - Two rules of mine the user has not seen argued: `nextEgg()` gives the new egg the cart as
     it was at the top of the room (a lost egg costs the egg, not the straw); and `toppedUp()`
     makes the cart up to the room's own stack at the top of every room, so nobody has to
