@@ -251,10 +251,13 @@ them in passing; they are kept as they were on purpose.
   element is the same thing in every room it is put in: reuse the type, do not write a
   look-alike. The user asked for exactly this ("some sort of algebra of room elements so that
   the same element in different rooms look and function the same").
-  - The gold pan ("a bale here sets a machine off") is drawn by one helper, `tray()` in the
-    stage, for every machine. In the sim, the new machines share `plate()` and `pressed()`;
-    the six older ones (sluice, brake, cistern, dumbwaiter, barrel, pie) still have their own
-    copies of the contact test. Fold them in only with their tests green before and after.
+  - The gold pan ("a bale here sets a machine off") is one thing: `tray()` draws it in the
+    stage, and in the sim `plate()` makes it, `laid()` says which bales are on it, and
+    `pressed()` is the one not yet used up. Every machine goes through those. The dumbwaiter's
+    pan is the same plate on a body that moves, and keeps its own rule for counting a stack.
+    When the copies were folded in, 123 runs (every plan, each with a bale left out, early,
+    late and doubled) were fingerprinted before and after and came out identical: do the same
+    for any change that is meant to change nothing.
   - A fan is one type: the Granary's blows until a bale chokes it, the Breakfast Room's
     (`pan` set) is clockwork and blows `FAN_RUN` seconds for each bale on its pan. Same
     drawing, same lamp: green blowing, red stopped.

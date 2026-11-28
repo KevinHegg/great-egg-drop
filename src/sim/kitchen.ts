@@ -2933,18 +2933,12 @@ export class Game {
           ),
         );
       }
-      const pan = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(def.pan.x, def.pan.y - 0.05, 0).setFriction(1).setRestitution(0),
-        ground,
-      );
+      const pan = this.plate(def.pan);
       this.mills.push({ body, def, pan, wood, openAt: -1, wet: false });
     }
 
     for (const def of level.tanks) {
-      const pan = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(def.pan.x, def.pan.y - 0.05, 0).setFriction(1).setRestitution(0),
-        ground,
-      );
+      const pan = this.plate(def.pan);
       this.cisterns.push({ def, pan, openAt: -1, wet: false, level: def.floor, rising: false, plug: null, over: null, bob: 0, wash: null, under: false, aboard: false, rode: false });
     }
 
@@ -2988,10 +2982,7 @@ export class Game {
           if (mid > SHUTTER[port][0] && mid < SHUTTER[port][1]) shutters[port].push(stave);
         }
       }
-      const pan = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(def.pan.x, def.pan.y - 0.05, 0).setFriction(1).setRestitution(0),
-        ground,
-      );
+      const pan = this.plate(def.pan);
       this.gates.push({ body, def, pan, shutters, state: "still", turned: 0, wound: 0, target: -1, braked: false, open: null, at: null, out: false, barred: Boolean(def.bar) });
     }
 
@@ -3048,8 +3039,9 @@ export class Game {
         const rail = this.world.createCollider(RAPIER.ColliderDesc.cuboid(0.04, 0.3, 0.8).setTranslation(side * (def.half - 0.04), def.tall + 0.3, 0).setFriction(0.3).setRestitution(0), car);
         doors.push({ collider: rail, side, above: true, open: false });
       }
+      // Its pan goes up and down with the car, so it is the same plate on a body of its own.
       const pan = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(def.pan.x, def.pan.y, 0));
-      const plate = this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(0, -0.05, 0).setFriction(1).setRestitution(0), pan);
+      const plate = this.plate({ x: 0, y: 0, w: def.pan.w }, pan);
       const gates = def.gates.map((each) => {
         const gate = this.world.createCollider(
           RAPIER.ColliderDesc.cuboid(0.05, 0.9, 0.8)
@@ -3089,10 +3081,7 @@ export class Game {
       const crust = this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.w / 2, 0.06, 0.9).setTranslation(def.x, def.y - 0.06, 0).setFriction(1).setRestitution(0), ground);
       this.soft.add(crust.handle);
       this.seats.add(crust.handle);
-      const pan = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(def.pan.x, def.pan.y - 0.05, 0).setFriction(1).setRestitution(0),
-        ground,
-      );
+      const pan = this.plate(def.pan);
       this.pasties.push({ def, crust, pan, openAt: -1 });
     }
     for (const def of level.gloves) this.fists.push({ def, readyAt: 0, hitAt: -1, told: true });
@@ -3164,10 +3153,7 @@ export class Game {
           ground,
         ).handle,
       );
-      const pan = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(def.pan.w / 2, 0.05, 0.6).setTranslation(def.pan.x, def.pan.y - 0.05, 0).setFriction(1).setRestitution(0),
-        ground,
-      );
+      const pan = this.plate(def.pan);
       const crates = this.world.createCollider(
         RAPIER.ColliderDesc.cuboid((def.crates.x1 - def.crates.x0) / 2, (def.crates.y1 - def.crates.y0) / 2, 1)
           .setTranslation((def.crates.x0 + def.crates.x1) / 2, (def.crates.y0 + def.crates.y1) / 2, 0)
@@ -3533,21 +3519,29 @@ export class Game {
   }
 
   /** A gold pan: a plate a bale can lie on. Whatever it belongs to looks for the bale with `pressed`. */
-  private plate(pan: { x: number; y: number; w: number }): RAPIER.Collider {
-    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(pan.w / 2, 0.05, 0.6).setTranslation(pan.x, pan.y - 0.05, 0).setFriction(1).setRestitution(0), this.ground);
+  /**
+   * The gold pan a bale sets a machine off from. It is one thing wherever it is: a plate this
+   * big, with its top at the pan's height; `laid` says which bales are on it; and `pressed` is
+   * the one a machine that uses its bales up has not had yet.
+   */
+  private plate(pan: { x: number; y: number; w: number }, on: RAPIER.RigidBody = this.ground): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(pan.w / 2, 0.05, 0.6).setTranslation(pan.x, pan.y - 0.05, 0).setFriction(1).setRestitution(0), on);
+  }
+
+  /** Every bale that is touching this gold pan, oldest first. */
+  private laid(pan: RAPIER.Collider): Bale[] {
+    const on = new Set<number>();
+    this.world.contactPairsWith(pan, (other) => {
+      this.world.contactPair(pan, other, (manifold) => {
+        if (manifold.numContacts() > 0) on.add(other.handle);
+      });
+    });
+    return on.size === 0 ? [] : this.live.filter((bale) => on.has(bale.collider.handle));
   }
 
   /** The bale that has come down on this gold pan and not yet been counted, if there is one. */
   private pressed(pan: RAPIER.Collider): Bale | null {
-    const found: { bale: Bale | null } = { bale: null };
-    this.world.contactPairsWith(pan, (other) => {
-      const bale = this.live.find((each) => each.collider.handle === other.handle);
-      if (!bale || bale.spent || found.bale) return;
-      this.world.contactPair(pan, other, (manifold) => {
-        if (manifold.numContacts() > 0) found.bale = bale;
-      });
-    });
-    return found.bale;
+    return this.laid(pan).find((bale) => !bale.spent) ?? null;
   }
 
   private free(x: number, y: number, turn = 0): boolean {
@@ -3675,13 +3669,7 @@ export class Game {
   private sluice(): void {
     for (const mill of this.mills) {
       if (mill.openAt < 0) {
-        let on = false;
-        this.world.contactPairsWith(mill.pan, (other) => {
-          if (!this.live.some((bale) => bale.collider.handle === other.handle)) return;
-          this.world.contactPair(mill.pan, other, (manifold) => {
-            if (manifold.numContacts() > 0) on = true;
-          });
-        });
+        const on = this.laid(mill.pan).length > 0;
         if (!on) continue;
         mill.openAt = this.time;
         this.events.push({ type: "sluice", x: mill.def.pan.x, y: mill.def.pan.y });
@@ -3735,13 +3723,7 @@ export class Game {
     const p = this.eggBody.translation();
     for (const gate of this.gates) {
       if (!gate.braked) {
-        let on = false;
-        this.world.contactPairsWith(gate.pan, (other) => {
-          if (!this.live.some((bale) => bale.collider.handle === other.handle)) return;
-          this.world.contactPair(gate.pan, other, (manifold) => {
-            if (manifold.numContacts() > 0) on = true;
-          });
-        });
+        const on = this.laid(gate.pan).length > 0;
         if (on) {
           // Put on before he is in it, the brake stops it at the first quarter.
           gate.braked = true;
@@ -3784,12 +3766,7 @@ export class Game {
       gate.target = -1;
       gate.wound = gate.turned;
       gate.state = "turning";
-      for (const bale of [...this.live]) {
-        let on = false;
-        this.world.contactPair(gate.pan, bale.collider, (manifold) => {
-          if (manifold.numContacts() > 0) on = true;
-        });
-        if (!on) continue;
+      for (const bale of this.laid(gate.pan)) {
         const at = bale.body.translation();
         this.events.push({ type: "release", id: bale.id, x: at.x, y: at.y });
         this.scrap(bale);
@@ -3878,13 +3855,7 @@ export class Game {
     for (const cask of this.casks) {
       const def = cask.def;
       if (cask.state === "chocked") {
-        let on = false;
-        this.world.contactPairsWith(cask.pan, (other) => {
-          if (!this.live.some((bale) => bale.collider.handle === other.handle)) return;
-          this.world.contactPair(cask.pan, other, (manifold) => {
-            if (manifold.numContacts() > 0) on = true;
-          });
-        });
+        const on = this.laid(cask.pan).length > 0;
         if (!on) continue;
         cask.state = "rolling";
         cask.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
@@ -4113,13 +4084,7 @@ export class Game {
     for (const pie of this.pasties) {
       const def = pie.def;
       if (pie.openAt >= 0) continue;
-      let on = false;
-      this.world.contactPairsWith(pie.pan, (other) => {
-        if (!this.live.some((bale) => bale.collider.handle === other.handle)) return;
-        this.world.contactPair(pie.pan, other, (manifold) => {
-          if (manifold.numContacts() > 0) on = true;
-        });
-      });
+      const on = this.laid(pie.pan).length > 0;
       if (!on) continue;
       pie.openAt = this.time;
       if (pie.crust) {
@@ -4538,13 +4503,7 @@ export class Game {
     for (const tank of this.cisterns) {
       const def = tank.def;
       if (tank.openAt < 0) {
-        let on = false;
-        this.world.contactPairsWith(tank.pan, (other) => {
-          if (!this.live.some((bale) => bale.collider.handle === other.handle)) return;
-          this.world.contactPair(tank.pan, other, (manifold) => {
-            if (manifold.numContacts() > 0) on = true;
-          });
-        });
+        const on = this.laid(tank.pan).length > 0;
         if (on) {
           tank.openAt = this.time;
           this.events.push({ type: "sluice", x: def.pan.x, y: def.pan.y });
