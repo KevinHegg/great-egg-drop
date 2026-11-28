@@ -16,6 +16,11 @@ interface Saved {
   /** The Great Egg Run: the best score there has been, and the run that is under way, if one is. */
   score: number;
   eggRun: Standing | null;
+  /**
+   * Whether the Great Egg Run can be started. It opens when he has been got home through the
+   * whole house once, with any stars: the run is for someone who knows the rooms.
+   */
+  runOpen: boolean;
 }
 
 /** Where a Great Egg Run stands: the room its egg is at the top of, what that egg has, and the eggs there are, counting it. */
@@ -38,14 +43,18 @@ function load(): Saved {
     const score = Math.max(0, Math.floor(Number(raw.score) || 0));
     const at = Math.floor(Number(raw.eggRun?.room));
     const carry = raw.eggRun?.carry;
-    const eggs = Math.min(RUN_EGGS, Math.floor(Number(raw.eggRun?.eggs) || 0));
+    // A golden egg in a nest is an egg more, so there may be more of them than a run starts with.
+    const eggs = Math.min(RUN_EGGS + LEVELS.length, Math.floor(Number(raw.eggRun?.eggs) || 0));
     const eggRun =
       at >= 0 && at < LEVELS.length && carry && eggs > 0
         ? { room: at, eggs, carry: { cracks: Math.max(0, Math.floor(Number(carry.cracks) || 0)), bales: Math.max(0, Math.floor(Number(carry.bales) || 0)), gilt: Boolean(carry.gilt) } }
         : null;
-    return { stars, reached, muted: Boolean(raw.muted), score, eggRun };
+    // Open to whoever has finished the house, and left open for whoever was already running it
+    // before it was kept behind the house.
+    const runOpen = Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null;
+    return { stars, reached, muted: Boolean(raw.muted), score, eggRun, runOpen };
   } catch {
-    return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null };
+    return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null, runOpen: false };
   }
 }
 
@@ -59,8 +68,12 @@ function save(): void {
 
 const saved = load();
 const auto = new URLSearchParams(location.search).has("auto");
-/** `?run` starts the Great Egg Run straight away. */
+/** `?run` starts the Great Egg Run straight away, and opens it for good: the way in for testing. */
 const single = new URLSearchParams(location.search).has("run");
+if (single && !saved.runOpen) {
+  saved.runOpen = true;
+  save();
+}
 /** `?room=6` opens the house at that room, counting from one, and takes it as reached. */
 const asked = Math.floor(Number(new URLSearchParams(location.search).get("room")));
 if (asked >= 1 && asked <= LEVELS.length && asked - 1 > saved.reached) {
@@ -429,8 +442,16 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
+  const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
-  $("one").textContent = saved.eggRun ? `The Great Egg Run · room ${saved.eggRun.room + 1} of ${LEVELS.length}` : `The Great Egg Run${best}`;
+  one.disabled = !saved.runOpen;
+  one.textContent = !saved.runOpen ? "The Great Egg Run · locked" : saved.eggRun ? `The Great Egg Run · room ${saved.eggRun.room + 1} of ${LEVELS.length}` : `The Great Egg Run${best}`;
+  // Under it: how it is scored; or, while it is shut, what opens it and how far off that is.
+  $("one-how").hidden = !saved.runOpen;
+  const shut = $("one-shut");
+  shut.hidden = saved.runOpen;
+  const done = LEVELS.filter((level) => (saved.stars[level.key] ?? 0) > 0).length;
+  shut.textContent = `Opens when he is home: all ${LEVELS.length} rooms, with any stars. ${done === 0 ? "None done yet." : `${done} done.`}`;
 }
 
 /** Off the roost and down into the next room, where he sits on the hatch until he is let go. */
@@ -1295,6 +1316,8 @@ function showResult(current: Game): void {
     showRunResult(current, run);
     return;
   }
+  /** Whether this card is the one on which the Great Egg Run opens. */
+  let opened = false;
   const { eyebrow, title, line } = verdict(current);
   $("result-eyebrow").textContent = eyebrow;
   $("result-title").textContent = title;
@@ -1312,6 +1335,12 @@ function showResult(current: Game): void {
     won[room] = stars;
     saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
     if (!last) saved.reached = Math.max(saved.reached, room + 1);
+    // Home through the whole house: that is what opens the Great Egg Run.
+    if (last && !saved.runOpen) {
+      saved.runOpen = true;
+      opened = true;
+      drawTitle();
+    }
     save();
   }
   const stats: Array<[string, string]> = [
@@ -1322,7 +1351,7 @@ function showResult(current: Game): void {
     const total = LEVELS.reduce((sum, level, index) => sum + (won[index] ?? saved.stars[level.key] ?? 0), 0);
     stats.push(["The whole house", `★ ${total} of ${LEVELS.length * 3}`]);
   }
-  drawStats(stats);
+  drawStats(stats, opened ? `The Great Egg Run is open. The same ${LEVELS.length} rooms as one game, on ${RUN_EGGS} eggs and a cart of straw, for a score.` : "");
   // What the two buttons do depends on where he is: on a roost, home, or in pieces.
   const again = $("again");
   const other = $("other");
@@ -1331,6 +1360,13 @@ function showResult(current: Game): void {
     again.dataset.does = "descend";
     other.textContent = `${current.level.name} again`;
     other.dataset.does = "restart";
+    other.hidden = false;
+  } else if (opened) {
+    // The first time home, the way on is the run that has just opened.
+    again.textContent = "The Great Egg Run";
+    again.dataset.does = "one";
+    other.textContent = "From the top";
+    other.dataset.does = "top";
     other.hidden = false;
   } else if (home) {
     again.textContent = "From the top";
@@ -1596,6 +1632,7 @@ $("resume").addEventListener("click", () => {
   show("run");
 });
 $("one").addEventListener("click", () => {
+  if (!saved.runOpen) return;
   sound.unlock();
   eggRun(saved.eggRun);
 });

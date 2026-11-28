@@ -190,6 +190,9 @@ for one pot.
 ### The Great Egg Run
 
 **The Great Egg Run** on the front card is the same fifteen rooms as one game with a score.
+It is locked until he has been got home through the whole house once, with any stars: the
+card he comes home on says it has opened and has the button for it. (`?run` opens it without
+that, for testing.)
 There are fifteen eggs. An egg's cracks stay with it from room to room, and there is one cart
 of straw for the house: twenty-two bales, and at each roost the bales still lying whole in the
 room are forked back on to it. On a roost he does not stop: he drops straight to the hatch of

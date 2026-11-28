@@ -325,6 +325,14 @@ them in passing; they are kept as they were on purpose.
       bales in it go on your cart", the toast is "+3 bales from the hamper" and the bale
       count swells (`#bales.up`). With three hampers a faultless house ends with nine bales
       (five if all four pails are bought); `RUN_STOCK` is still 22 and may want lowering.
+    - Then the user proposed keeping the run shut "until a player has completed all 12
+      floors" (fifteen, in fact) and agreed to my version of it: `saved.runOpen` opens on the
+      first ordinary homecoming in the Yard, with any stars; the front-card button is shown
+      locked with what opens it and how many rooms are done; the card he comes home on says
+      the run is open and its first button starts it. `load()` leaves it open for anyone who
+      had already a score or a run under way, and `?run` opens it for good (the testing way
+      in). The reason, for when the leaderboard comes: a score from someone who has never
+      seen the rooms means nothing, so the gate stays even if friends cannot post at once.
     - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since
       a name that wraps ("The Breakfast Room") made the bar taller and the brief was cut off.
   - Asked for next, and not built: a leaderboard, and five-character handles.
