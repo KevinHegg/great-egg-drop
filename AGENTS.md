@@ -246,7 +246,8 @@ them in passing; they are kept as they were on purpose.
 - **The vocabulary of a room.** A `LevelDef` is nothing but lists of typed elements (`blocks`,
   `seesaws`, `wheels`, `doors`, `flaps`, `tanks`, `lifts`, `barrels`, `mats`, `mines`,
   `hearths`, `kettles`, `jellies`, `pies`, `gloves`, `traps`, `cats`, `switches`, `fans`,
-  `toasters`, `cannons`, `crates`, `treacles`, `skies`, `pits`, `cages`, `sockets`, `nest`).
+  `toasters`, `cannons`, `crates`, `treacles`, `pails`, `skies`, `pits`, `cages`, `sockets`,
+  `nest`).
   Each type has one definition, one rule in `Game` and one builder in the stage, so the same
   element is the same thing in every room it is put in: reuse the type, do not write a
   look-alike. The user asked for exactly this ("some sort of algebra of room elements so that
@@ -271,7 +272,38 @@ them in passing; they are kept as they were on purpose.
   fire whatever is in the bore (`shot` says what). A ball breaks a crate (`CrateDef`, which
   adds its bales to `balesLeft`), goes through bales (`holed`), ends him, and stops at
   anything else. He counts as waiting while he lies in the bore, so the hook is slow.
-  - A crate is the restock for the one-egg run the user wants later.
+- **One egg** (`RUN_LEVELS`, `Carry`, `RUN_STOCK`): the house as one game, from the button on
+  the front card (`?run`). `new Game(level, carry)` starts a room with the cracks, straw and
+  gilt he left the last one with; `game.carry` is what he takes on, which is `balesLeft` plus
+  `salvage` (bales still whole and not a machine's). Anything but the roost ends the egg. The
+  ordinary house, its stars and its roosts are untouched by it.
+  - The user's two conditions when they said to build it: "The rooms need to be recognizable
+    to players who have gone through them in normal mode. Too many new complications may
+    muddle the game play." So `RUN_LEVELS` is `LEVELS` with `RUN_EXTRAS` added and nothing
+    moved; at most one extra to a room, six in the house; and only two new things.
+  - A search of some 250 variations of each plan found that a room has one way through it.
+    So an extra cannot ask for a different route: it sits on the line he takes anyway.
+  - A hamper is a `CrateDef` with `wicker`: no collider at all, opened by him passing through
+    it (`gather()`). A plain crate is still solid and still wants a ball.
+  - A pail (`PailDef`) pours `"gold"` (the gilder's sieve: `gilt`, which takes one knock of
+    any size, event `flake`) or `"lime"` (mends one crack, event `mend`). It is one type, one
+    rule (`pour()`), one builder (`buildPails`). It was first sketched as a bath in a shelf
+    and a separate sieve, each with a pan elsewhere and a timer: two machines, two pans to
+    find room for, a trough of water on a sloping shelf. One pail with two fillings and its
+    own lid for the pan is the same idea with half the parts. Neither has a timer: they are
+    things to buy with straw, not puzzles, and the room's own timing is puzzle enough.
+  - A pail has no collider until a bale is on it. Its lid was a real plate at first, and one
+    more collider in the world moved the Cistern's run by a step: so now `land()` holds a bale
+    aimed at an empty pail's lid (a fixed body), and a room with an untouched pail is the
+    ordinary room to the step. There is a test for exactly that; keep it passing.
+  - Where things could not go, found by trying: the Servery's middle shelf (the lift shaft's
+    walls are not blocks, and a bale beside them will not fit); the Cellar's bottom floor (the
+    barrel's run); anywhere a bale on the lid would hang in the line he falls down.
+    `npx tsx scripts/rooms.ts run` draws every room with his path, and is how to look.
+  - `RUN_STOCK` is 22: a faultless house costs 16 and the four pails 4 (pinned in a test).
+    It has not been played by a person yet; it is the one number to turn.
+  - An egg on a roost is saved (`saved.egg`) and can be gone on with; it is wiped when he is
+    let go, so shutting the page is not a way to have a room again.
 - The Stillroom's wall (`TreacleDef`): tiles, and a front that runs down from `y1` at `run`
   metres a second from `after` seconds after he is let go. `aim()` snaps a tap in the panel
   to its tile; the bale sticks (a fixed body, leaning `STUCK_TURN` toward `lean`) only if
@@ -353,11 +385,14 @@ them in passing; they are kept as they were on purpose.
 
 - Development: `npm run dev` (port 5180); `?auto` lets the scripted player play
 - Tests: `npm test`; full acceptance: `npm run check`
+- Draw rooms in section with his path through them: `npx tsx scripts/rooms.ts all|run [key ...]`
+  writes `rooms.html` (not kept in git)
 - Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|breakfast|gunroom|stillroom|yard] [wait=seconds] [time:x,y ...]`
   (heights as if the room stood where the Larder does; `wait=` runs the yard's sky before he is let go)
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not
   tick (a hidden tab), and the sky while he is on the hatch; set `__egg.stage.app.timeScale = 0` first, `__egg.restart()` to begin,
-  `__egg.enter(1)` to sit him in the second room, `__egg.descend()` to leave a roost. Here
+  `__egg.enter(1)` to sit him in the second room, `__egg.descend()` to leave a roost,
+  `__egg.oneEgg({ room, carry })` for a one-egg room and `__egg.drive()` to put the scripted player in. Here
   `y` is the house's own height: each room is a `STOREY` (18) lower than the one above.
 - Sound is `src/audio.ts`: synthesised, no files, presentation only.
 - Pages: `.github/workflows/pages.yml` builds `main` to the site root, tag `streets-v1` to

@@ -8,6 +8,7 @@ import {
   LIFT_TILT,
   POP,
   PORTS,
+  type PailDef,
   SHUTTER,
   eggOutline,
   type BarrelDef,
@@ -239,6 +240,10 @@ export class Stage {
   private boxes: Array<{ def: CrateDef; crate: pc.Entity; rope: pc.Entity }> = [];
   /** Each wall of treacle: the sheet of it, and the drips at its front. */
   private syrups: Array<{ def: TreacleDef; sheet: pc.Entity; drips: pc.Entity[] }> = [];
+  private pails: Array<{ def: PailDef; vessel: pc.Entity; stream: pc.Entity | null; drip: number; shed: number }> = [];
+  /** The parts of the King that are shell, and whether they are painted gold just now. */
+  private skin: pc.Entity[] = [];
+  private gilded = false;
   /** Bales that are stuck to a wall, and have their treacle behind them. */
   private readonly glued = new Set<number>();
   /** The mice at each bale: pairs of eyes. */
@@ -382,6 +387,11 @@ export class Stage {
       lampStop: this.paint("lamp-stop", new pc.Color(1, 0.3, 0.12), { glow: 1.3 }),
       treacle: this.paint("treacle", new pc.Color(0.3, 0.12, 0.02), { gloss: 0.95, glow: 0.1, opacity: 0.84 }),
       tile: this.paint("tile", new pc.Color(0.7, 0.82, 0.9), { gloss: 0.7 }),
+      gilt: this.paint("gilt", new pc.Color(1, 0.76, 0.16), { gloss: 0.95, glow: 0.5 }),
+      lime: this.paint("lime", new pc.Color(0.97, 0.98, 0.94), { glow: 0.55 }),
+      limeRun: this.paint("lime-run", new pc.Color(0.97, 0.98, 0.94), { glow: 0.55, opacity: 0.82 }),
+      wicker: this.paint("wicker", new pc.Color(0.74, 0.55, 0.3)),
+      wickerDark: this.paint("wicker-dark", new pc.Color(0.5, 0.34, 0.17)),
     };
   }
 
@@ -557,6 +567,7 @@ export class Stage {
     this.shots.clear();
     this.boxes = [];
     this.syrups = [];
+    this.pails = [];
     this.glued.clear();
     this.eyes.clear();
     this.gloom = 0;
@@ -594,6 +605,7 @@ export class Stage {
       this.buildCannons(level, here);
       this.buildCrates(level, here);
       this.buildTreacles(level, here);
+      this.buildPails(level, here);
       this.buildCages(level);
       this.buildPans(level);
       this.buildNest(level, here);
@@ -686,7 +698,9 @@ export class Stage {
     this.shape("box", window, [0, 0, 0.06], [1.26, 0.08, 0.05], m.oakDark, [0, 0, 0], true);
     if (!larder) {
       // A plate rack on the back wall, where there is room for one.
-      const rack = this.group("rack", this.scene, [level.left + 1.7, level.bottom + (rail ? 6.9 : 7.6), BACK + 0.2]);
+      const rackY = level.bottom + (rail ? 6.9 : 7.6);
+      if (level.pails.some((pail) => Math.abs(pail.x - level.left - 1.7) < 2.2 && Math.abs(pail.y - rackY) < 1.6)) return;
+      const rack = this.group("rack", this.scene, [level.left + 1.7, rackY, BACK + 0.2]);
       this.shape("box", rack, [0, 0, 0], [2.4, 0.1, 0.4], m.oakDark, [0, 0, 0], true);
       for (let index = 0; index < 3; index += 1) {
         const x = -0.78 + index * 0.78;
@@ -1693,6 +1707,17 @@ export class Stage {
       const size = def.half * 2;
       const rope = this.shape("box", this.scene, [def.x, (def.rope + def.y + def.half) / 2, -0.05], [0.07, def.rope - def.y - def.half, 0.07], m.canvas);
       const crate = this.group("crate", this.scene, [def.x, def.y, -0.05]);
+      if (def.wicker) {
+        // A hamper: withies woven round, a lid half off, and the straw coming out of it.
+        this.shape("box", crate, [0, -0.04, 0], [size, size - 0.1, 0.96], m.wicker);
+        for (const row of [-2, -1, 0, 1]) this.shape("box", crate, [0, row * (size / 5) + 0.02, 0], [size + 0.05, 0.05, 1.01], m.wickerDark);
+        for (const side of [-1, 1]) this.shape("box", crate, [side * (size / 2 - 0.02), -0.04, 0], [0.07, size - 0.06, 1.02], m.wickerDark);
+        this.shape("box", crate, [-0.06, size / 2 + 0.04, 0], [size + 0.1, 0.07, 1.04], m.wicker, [0, 0, 9]);
+        this.shape("box", crate, [0, size / 2 + 0.16, 0], [0.24, 0.1, 0.1], m.wickerDark);
+        for (let index = 0; index < 7; index += 1) this.shape("box", crate, [-size / 2 + 0.1 + index * 0.13, size / 2 + 0.04, 0.34 - (index % 3) * 0.3], [0.035, 0.26, 0.035], index % 2 ? m.hay : m.hayDark, [0, 0, (index - 3) * 9]);
+        if (here) this.boxes.push({ def, crate, rope });
+        continue;
+      }
       this.shape("box", crate, [0, 0, 0], [size - 0.14, size - 0.14, 1.06], m.hay);
       for (const z of [-0.56, 0.56]) {
         for (const row of [-1, 0, 1]) this.shape("box", crate, [0, row * (size / 2 - 0.13), z], [size, 0.17, 0.06], m.oak);
@@ -1703,6 +1728,39 @@ export class Stage {
       // Stalks out of the top of it.
       for (let index = 0; index < 7; index += 1) this.shape("box", crate, [-size / 2 + 0.12 + index * 0.14, size / 2 + 0.1, 0.3 - (index % 3) * 0.3], [0.035, 0.22, 0.035], index % 2 ? m.hay : m.hayDark, [0, 0, (index % 5) * 14 - 28]);
       if (here) this.boxes.push({ def, crate, rope });
+    }
+  }
+
+  /**
+   * A pail on an iron arm out of the back wall, with the gold pan for a lid: a gilder's sieve, a
+   * wooden hoop with gold leaf heaped in it, or a white pail of limewash that has run down its
+   * sides. What it pours comes out of the bottom of it once a bale is on the lid.
+   */
+  private buildPails(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.pails) {
+      const gold = def.pours === "gold";
+      this.shape("box", this.scene, [def.x, def.y - 0.5, BACK / 2 - 0.2], [0.12, 0.12, -BACK + 0.2], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [def.x, def.y - 0.5, BACK + 0.04], [0.5, 0.5, 0.06], m.iron, [0, 0, 45], true);
+      const vessel = this.group("pail", this.scene, [def.x, def.y, 0]);
+      this.tray(vessel, [0, 0, 0], def.w);
+      let stream: pc.Entity | null = null;
+      if (gold) {
+        this.shape("cylinder", vessel, [0, -0.24, 0], [def.w * 0.9, 0.36, 1.02], m.oak);
+        this.shape("cylinder", vessel, [0, -0.24, 0], [def.w * 0.93, 0.07, 1.05], m.oakDark);
+        this.shape("cylinder", vessel, [0, -0.44, 0], [def.w * 0.82, 0.04, 0.94], m.gilt);
+        // Leaf that has worked through the mesh, and hangs there.
+        for (let index = 0; index < 6; index += 1) this.shape("box", vessel, [(index - 2.5) * def.w * 0.13, -0.5 - (index % 3) * 0.04, 0.3 - (index % 2) * 0.5], [0.12, 0.02, 0.12], m.gilt, [index * 23, index * 40, index * 17]);
+      } else {
+        this.shape("cylinder", vessel, [0, -0.32, 0], [def.w * 0.82, 0.52, 0.96], m.china);
+        for (const hoop of [-0.14, -0.5]) this.shape("cylinder", vessel, [0, hoop, 0], [def.w * 0.85, 0.05, 0.99], m.iron);
+        this.shape("cone", vessel, [0, -0.66, 0], [def.w * 0.5, 0.2, 0.6], m.iron, [180, 0, 0]);
+        // Where it has slopped over.
+        for (const [x, long] of [[-0.3, 0.3], [-0.08, 0.44], [0.22, 0.24], [0.36, 0.36]] as const) this.shape("box", vessel, [x * def.w, -0.1 - long / 2, 0.49], [0.09, long, 0.03], m.lime);
+        stream = this.shape("box", this.scene, [def.x, def.y - 0.7 - (def.drop - 0.7) / 2, 0], [def.w * 0.34, def.drop - 0.7, 0.3], m.limeRun);
+        stream.enabled = false;
+      }
+      if (here) this.pails.push({ def, vessel, stream, drip: 0, shed: 0 });
     }
   }
 
@@ -1931,7 +1989,8 @@ export class Stage {
     const m = this.m;
     const king = this.group("king", this.scene);
     this.king = king;
-    this.eggShape(king, m.egg);
+    this.skin = [this.eggShape(king, m.egg)];
+    this.gilded = false;
     // His sash, his face (which is on the side of him that faces the audience) and his crown.
     this.shape("cylinder", king, [0, -0.06, 0], [0.87, 0.1, 0.87], m.vermilion);
     this.shape("box", king, [0, -0.06, 0.43], [0.15, 0.15, 0.05], m.gold);
@@ -1939,8 +1998,8 @@ export class Stage {
       this.shape("sphere", king, [side * 0.14, 0.2, 0.35], [0.11, 0.14, 0.08], m.ink);
       this.shape("box", king, [side * 0.15, 0.34, 0.31], [0.15, 0.03, 0.05], m.ink, [0, 0, side * 16]);
       const arm = this.group("arm", king, [side * 0.4, 0.02, 0.05]);
-      this.shape("box", arm, [side * 0.12, 0, 0], [0.24, 0.07, 0.07], m.egg);
-      this.shape("sphere", arm, [side * 0.26, 0, 0], [0.13, 0.13, 0.13], m.egg);
+      this.skin.push(this.shape("box", arm, [side * 0.12, 0, 0], [0.24, 0.07, 0.07], m.egg));
+      this.skin.push(this.shape("sphere", arm, [side * 0.26, 0, 0], [0.13, 0.13, 0.13], m.egg));
       this.arms.push(arm);
     }
     this.shape("sphere", king, [0, 0.06, 0.4], [0.15, 0.06, 0.06], m.ink);
@@ -2072,6 +2131,11 @@ export class Stage {
       const falling = egg.vy < -4 || egg.vy > 4;
       this.arms.forEach((arm, index) => arm.setLocalEulerAngles(0, 0, (index === 0 ? -1 : 1) * (falling ? 50 + Math.sin(this.clock * 30) * 20 : 0)));
       this.cracks.forEach((crack, index) => (crack.enabled = index < game.cracks * 2));
+      if (this.gilded !== game.gilt) {
+        this.gilded = game.gilt;
+        const coat = game.gilt ? this.m.gilt : this.m.egg;
+        for (const part of this.skin) for (const instance of part.render?.meshInstances ?? []) instance.material = coat;
+      }
     }
 
     // The light goes out at a click, and comes back a little slower.
@@ -2152,6 +2216,29 @@ export class Stage {
       const length = state.whole ? box.def.rope - box.def.y - box.def.half : 0.7;
       box.rope.setLocalScale(0.07, length, 0.07);
       box.rope.setLocalPosition(box.def.x, box.def.rope - length / 2, -0.05);
+    });
+    game.pails.forEach((state, index) => {
+      const pail = this.pails[index];
+      if (!pail) return;
+      const { def } = pail;
+      const gold = def.pours === "gold";
+      // A sieve that is shedding is being shaken.
+      pail.vessel.setLocalPosition(def.x + (state.pouring && gold ? Math.sin(this.clock * 34) * 0.035 : 0), def.y, 0);
+      if (pail.stream) {
+        pail.stream.enabled = state.pouring;
+        const wide = def.w * (0.3 + 0.05 * Math.sin(this.clock * 19));
+        pail.stream.setLocalScale(wide, def.drop - 0.7, 0.3);
+      }
+      if (!state.pouring) return;
+      pail.drip -= dt;
+      while (pail.drip <= 0) {
+        pail.drip += gold ? 0.035 : 0.07;
+        pail.shed += 1;
+        const a = (Math.sin(pail.shed * 12.9898) * 43758.5453) % 1;
+        const b = (Math.sin(pail.shed * 78.233) * 12543.137) % 1;
+        if (gold) this.puff([def.x + a * def.w * 0.42, def.y - 0.5, b * 0.4], this.m.gilt, 0.1 + Math.abs(b) * 0.06, (-1.4 + Math.sqrt(1.96 + 8 * (def.drop - 0.5))) / 4, [b * 0.5, -1.4, 0]);
+        else this.puff([def.x + a * def.w * 0.2, def.y - def.drop + 0.12, 0.2 + b * 0.3], this.m.lime, 0.16, 0.4, [a * 2.4, 1.6 + Math.abs(b), b]);
+      }
     });
     game.treacles.forEach((state, index) => {
       const syrup = this.syrups[index];
@@ -2903,10 +2990,30 @@ export class Stage {
         break;
       }
       case "crate":
+        if (event.by === "egg") {
+          this.burst(event.x, event.y, m.wicker, 12, 0.18, 5);
+          this.burst(event.x, event.y, m.wickerDark, 8, 0.12, 6);
+          this.burst(event.x, event.y, m.hay, 20, 0.44, 4.5);
+          break;
+        }
         this.burst(event.x, event.y, m.oak, 14, 0.2, 6);
         this.burst(event.x, event.y, m.oakDark, 8, 0.14, 7);
         this.burst(event.x, event.y, m.hay, 18, 0.44, 5);
         this.shake = Math.max(this.shake, 0.5);
+        break;
+      case "tip":
+        this.burst(event.x, event.y - 0.5, event.pours === "gold" ? m.gilt : m.lime, 8, 0.14, 2.2);
+        break;
+      case "gilt":
+        this.burst(event.x, event.y, m.gilt, 22, 0.22, 4.5);
+        this.burst(event.x, event.y, m.gold, 10, 0.12, 6);
+        break;
+      case "mend":
+        this.burst(event.x, event.y, m.lime, 20, 0.3, 4);
+        break;
+      case "flake":
+        this.burst(event.x, event.y, m.gilt, 26, 0.16, 7);
+        this.shake = Math.max(this.shake, 0.4);
         break;
       case "holed":
         this.burst(event.x, event.y, m.hay, 14, 0.36, 5.5);

@@ -1,8 +1,8 @@
 import "./style.css";
 import { Sound } from "./audio";
 import { Stage } from "./render/stage";
-import { BOIL, Game, IDLE, LEVELS, STEP, loadPhysics, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
-import { LETS, PLANS, pilot, seated } from "./sim/pilot";
+import { BOIL, Game, IDLE, LEVELS, RUN_LEVELS, RUN_STOCK, STEP, loadPhysics, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
+import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
 
 const STORAGE_KEY = "eggscape:kitchen:v2";
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -13,6 +13,9 @@ interface Saved {
   /** The lowest roost he has been got to: the room that can be started from. */
   reached: number;
   muted: boolean;
+  /** With one egg: the most rooms he has been got through, and the egg that is on a roost now, if one is. */
+  best: number;
+  egg: { room: number; carry: Carry } | null;
 }
 
 function load(): Saved {
@@ -25,9 +28,13 @@ function load(): Saved {
     LEVELS.forEach((level, index) => {
       if ((stars[level.key] ?? 0) > 0) reached = Math.max(reached, Math.min(LEVELS.length - 1, index + 1));
     });
-    return { stars, reached, muted: Boolean(raw.muted) };
+    const best = Math.min(LEVELS.length, Math.max(0, Math.floor(Number(raw.best) || 0)));
+    const at = Math.floor(Number(raw.egg?.room));
+    const carry = raw.egg?.carry;
+    const egg = at >= 0 && at < LEVELS.length && carry ? { room: at, carry: { cracks: Math.max(0, Math.floor(Number(carry.cracks) || 0)), bales: Math.max(0, Math.floor(Number(carry.bales) || 0)), gilt: Boolean(carry.gilt) } } : null;
+    return { stars, reached, muted: Boolean(raw.muted), best, egg };
   } catch {
-    return { stars: {}, reached: 0, muted: false };
+    return { stars: {}, reached: 0, muted: false, best: 0, egg: null };
   }
 }
 
@@ -41,6 +48,8 @@ function save(): void {
 
 const saved = load();
 const auto = new URLSearchParams(location.search).has("auto");
+/** `?run` starts the house with one egg straight away. */
+const single = new URLSearchParams(location.search).has("run");
 /** `?room=6` opens the house at that room, counting from one, and takes it as reached. */
 const asked = Math.floor(Number(new URLSearchParams(location.search).get("room")));
 if (asked >= 1 && asked <= LEVELS.length && asked - 1 > saved.reached) {
@@ -56,7 +65,14 @@ let game: Game | null = null;
 let room = 0;
 /** The stars won in each room on this way down. */
 const won: number[] = [];
+/**
+ * The house is being done with one egg: what he had as he came into this room, the bales thrown
+ * and the time taken in the rooms above it, and what came back on to the cart at the last roost.
+ */
+let run: { carry: Carry; thrown: number; time: number; back: number } | null = null;
 let driver: ((game: Game) => Input) | null = null;
+/** The scripted player has been put in for this room by hand: it lets him go at its own moment, and stops at the card. */
+let piloted = false;
 let accumulator = 0;
 /** The bale the player has asked for, waiting for the next step. */
 let pending: { x: number; y: number } | null = null;
@@ -144,6 +160,17 @@ const BRIEF: Record<string, [string, string]> = {
   yard: ["Pots fall in three places, every four seconds.", " Let him go just after one hits the straw below him"],
 };
 
+/** What is said instead, with one egg, in a room that has something in it only then. */
+const RUN_BRIEF: Record<string, [string, string]> = {
+  larder: ["One egg.", ` Cracks stay, and ${RUN_STOCK} bales are all the straw in the house. Bales left whole come down with him`],
+  scullery: ["A hamper on a rope.", " He goes through it, and the straw in it is yours"],
+  mill: ["The gilder's sieve.", " A bale on its gold pan and it sheds gold leaf: gilt takes his next knock"],
+  cistern: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
+  bakehouse: ["A hamper on a rope.", " He goes through it, and the straw in it is yours"],
+  pantry: ["The gilder's sieve.", " A bale on its gold pan and it sheds gold leaf: gilt takes his next knock"],
+  granary: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
+};
+
 /**
  * The yard, by the clock: how long after he is let go he is over the gap, and on to the feather
  * bed; and how long a pot takes to get down to the gap, and to the pegs.
@@ -182,9 +209,9 @@ function drawReady(): void {
   $("ready").hidden = !waiting;
   // A room with a mine in it says so while there is time to look: twice in a sitting, and then no more.
   const brief = $("brief");
-  const said = waiting ? BRIEF[game!.level.key] : undefined;
+  const said = waiting ? ((run ? RUN_BRIEF[game!.level.key] : undefined) ?? BRIEF[game!.level.key]) : undefined;
   const mine = waiting && game!.level.mines.length > 0 && (told.get("mine") ?? 0) < 2;
-  const warn = mine || (said !== undefined && (told.get(`brief:${game!.level.key}`) ?? 0) < 4);
+  const warn = mine || (said !== undefined && (told.get(briefKey(game!)) ?? 0) < 4);
   if (warn && brief.hidden) {
     const red = document.createElement("b");
     red.textContent = said ? said[0] : "The red plate with the pennant is a mine.";
@@ -193,8 +220,17 @@ function drawReady(): void {
   brief.hidden = !warn;
   if (game) {
     $("ready-name").textContent = game.level.name;
-    $("ready-sub").textContent = `${room + 1} of ${LEVELS.length} · ${game.level.bales} bales`;
+    // With one egg, how his shell is goes on a line of its own: it is what he has to lose.
+    const shell = [game.cracks === 1 ? "1 crack" : game.cracks > 1 ? `${game.cracks} cracks` : "", game.gilt ? "gilded" : ""].filter(Boolean).join(" · ");
+    $("ready-sub").textContent = run ? `${room + 1} of ${LEVELS.length} · ${game.balesLeft} ${game.balesLeft === 1 ? "bale" : "bales"}${shell ? `\n${shell}` : ""}` : `${room + 1} of ${LEVELS.length} · ${game.level.bales} bales`;
   }
+}
+
+/** Which of the things said over a waiting room this one is, for counting how often it has been said. */
+function briefKey(current: Game): string {
+  const key = current.level.key;
+  if (run && RUN_BRIEF[key]) return `brief:one:${key}`;
+  return BRIEF[key] ? `brief:${key}` : "mine";
 }
 
 function toast(text: string, kind: "" | "hint" | "bad" = ""): void {
@@ -218,13 +254,27 @@ function hint(key: string, text: string): void {
 
 function drawHud(current: Game): void {
   const bales = $("bales");
-  if (bales.children.length !== current.balesHad) {
-    bales.replaceChildren(...Array.from({ length: current.balesHad }, () => document.createElement("i")));
+  if (current.carried) {
+    // A cart of straw is too many bales to draw: one, and how many there are.
+    if (bales.dataset.count !== String(current.balesLeft)) {
+      bales.dataset.count = String(current.balesLeft);
+      const pip = document.createElement("i");
+      pip.classList.toggle("gone", current.balesLeft === 0);
+      const count = document.createElement("b");
+      count.textContent = String(current.balesLeft);
+      bales.replaceChildren(pip, count);
+    }
+  } else {
+    if (bales.dataset.count !== undefined || bales.children.length !== current.balesHad) {
+      delete bales.dataset.count;
+      bales.replaceChildren(...Array.from({ length: current.balesHad }, () => document.createElement("i")));
+    }
+    Array.from(bales.children).forEach((pip, index) => pip.classList.toggle("gone", index >= current.balesLeft));
   }
-  Array.from(bales.children).forEach((pip, index) => pip.classList.toggle("gone", index >= current.balesLeft));
   const shell = $("shell");
   shell.classList.toggle("cracked", current.cracks === 1);
   shell.classList.toggle("cracked-2", current.cracks >= 2);
+  shell.classList.toggle("gilt", current.gilt);
   // Nothing is shown over the room but this, and this only while he is on his way down it.
   $("tally").hidden = current.phase === "ready" || !$("title").hidden || !$("result").hidden;
 }
@@ -236,11 +286,12 @@ function drawSound(): void {
 /** Set a room up with him sitting ready in it. With `arrive`, he is seen coming down into it from there. */
 function fresh(index = room, arrive: { x: number; y: number; turn: number } | null = null): void {
   room = Math.min(LEVELS.length - 1, Math.max(0, index));
-  const level = LEVELS[room]!;
+  const level = (run ? RUN_LEVELS : LEVELS)[room]!;
   game?.dispose();
-  game = new Game(level);
-  driver = auto ? pilot(PLANS[level.key]?.() ?? []) : null;
-  stage.load(game, LEVELS, arrive);
+  game = new Game(level, run?.carry ?? null);
+  driver = auto ? scripted(level) : null;
+  piloted = false;
+  stage.load(game, run ? RUN_LEVELS : LEVELS, arrive);
   stage.aim(null);
   pending = null;
   aiming = false;
@@ -286,13 +337,24 @@ function fresh(index = room, arrive: { x: number; y: number; turn: number } | nu
   drawHud(game);
 }
 
+/** The scripted player for a room; with one egg, it puts a bale on every pail first. */
+function scripted(level: LevelDef): (game: Game) => Input {
+  const plan = PLANS[level.key]?.() ?? [];
+  return pilot(run ? tipping(level, plan) : plan);
+}
+
 function begin(): void {
   if (!game || game.phase !== "ready" || stage.arriving) return;
   if (!$("brief").hidden) {
-    const key = BRIEF[game.level.key] ? `brief:${game.level.key}` : "mine";
+    const key = briefKey(game);
     told.set(key, (told.get(key) ?? 0) + 1);
   }
   runs += 1;
+  if (run && saved.egg) {
+    // Once he is let go the egg is in play, and it is not to be had back by shutting the door on it.
+    saved.egg = null;
+    save();
+  }
   game.start();
   show("run");
   const opening = OPENING[game.level.key];
@@ -301,13 +363,43 @@ function begin(): void {
 
 /** The same room again, from the shelf or from the roost above it: he sits ready, and the room can be looked over first. */
 function restart(): void {
+  // With one egg there is no going again: only another egg, once this one is done with.
+  if (run) {
+    if (game?.over && game.phase !== "home") oneEgg();
+    return;
+  }
   fresh(room);
   show("run");
+}
+
+/** The house from the top with one egg; or, if an egg is waiting on a roost, on down from there with that one. */
+function oneEgg(waiting: { room: number; carry: Carry } | null = null): void {
+  won.length = 0;
+  run = { carry: waiting?.carry ?? { cracks: 0, bales: RUN_STOCK, gilt: false }, thrown: 0, time: 0, back: 0 };
+  fresh(waiting?.room ?? 0);
+  show("run");
+}
+
+/** Out of the one-egg house, and back to the card at the front of it. */
+function leave(): void {
+  run = null;
+  fresh(0);
+  drawTitle();
+  show("title");
+}
+
+/** The card at the front of the house: what its buttons offer depends on how far he has been got. */
+function drawTitle(): void {
+  const one = $("one");
+  const best = saved.best > 0 ? ` · best ${saved.best} of ${LEVELS.length}` : "";
+  one.textContent = saved.egg ? `One egg: on from ${LEVELS[saved.egg.room]!.name.replace(/^The /, "the ")}` : `One egg, top to bottom${best}`;
 }
 
 /** Off the roost and down into the next room, where he sits on the hatch until he is let go. */
 function descend(): void {
   if (!game || game.phase !== "home" || room >= LEVELS.length - 1) return;
+  // With one egg, what he takes down with him is settled on the roost.
+  if (run && !resultShown) showResult(game);
   const egg = game.egg;
   fresh(room + 1, { x: egg.x, y: egg.y, turn: egg.turn });
   arriving = true;
@@ -318,6 +410,7 @@ function descend(): void {
 /** The whole house again, from the larder shelf. */
 function fromTop(): void {
   won.length = 0;
+  run = null;
   fresh(0);
   show("run");
 }
@@ -367,10 +460,27 @@ function narrate(event: GameEvent, current: Game): void {
       if (event.what === "none") toast("Fired at nothing", "bad");
       break;
     case "crate":
-      sound.splinter();
+      if (event.by === "ball") sound.splinter();
       sound.straw();
       toast(`${event.bales} more bales!`);
       $("bales").classList.remove("out");
+      break;
+    case "tip":
+      sound.click();
+      if (event.pours === "gold" && current.gilt) toast("He is gilded already", "bad");
+      else if (event.pours === "lime" && current.cracks === 0) toast("He has no crack to mend", "bad");
+      break;
+    case "gilt":
+      sound.tin();
+      toast("Gilded!");
+      break;
+    case "mend":
+      sound.splash();
+      toast("A crack mended!");
+      break;
+    case "flake":
+      sound.shield();
+      toast("The gilt took it");
       break;
     case "holed":
       holed = true;
@@ -996,11 +1106,42 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
   }
 }
 
+/** How his shell is, in a word or two. */
+function shellWords(carry: Carry): string {
+  const cracks = carry.cracks === 0 ? "Whole" : carry.cracks === 1 ? "One crack" : "Two cracks";
+  return carry.gilt ? `${cracks}, and gilded` : cracks;
+}
+
+/** What is said on the card when the house is being done with one egg. */
+function oneVerdict(current: Game): { eyebrow: string; title: string; line: string } {
+  const last = room === LEVELS.length - 1;
+  if (current.phase !== "home") {
+    const said = verdict(current);
+    return { eyebrow: `One egg · ${room === 0 ? "no rooms" : room === 1 ? "one room" : `${room} rooms`} down`, title: said.title, line: said.line };
+  }
+  const cracks = current.cracks;
+  if (last) {
+    return {
+      eyebrow: "One egg",
+      title: "The whole house",
+      line: cracks === 0 ? "Fifteen rooms on one shell, and not a mark on it. The Empress Hen has counted him three times." : `Fifteen rooms on one shell, and ${cracks === 1 ? "one crack" : "two cracks"} in it to show his mother.`,
+    };
+  }
+  const below = LEVELS[room + 1]!.name.replace(/^The /, "the ");
+  const straw = current.carry.bales;
+  const cart = straw === 0 ? `There is no straw left for ${below}.` : `${straw === 1 ? "One bale goes" : `${straw} bales go`} down to ${below} with him.`;
+  return {
+    eyebrow: `One egg · ${room + 1} of ${LEVELS.length}`,
+    title: current.level.name,
+    line: `${cracks === 0 ? "Not a crack on him." : cracks === 1 ? "A crack on him, and it stays." : "Two cracks on him: one more knock and he is done."} ${cart}`,
+  };
+}
+
 function showResult(current: Game): void {
   resultShown = true;
   const last = room === LEVELS.length - 1;
   const home = current.phase === "home";
-  const { eyebrow, title, line } = verdict(current);
+  const { eyebrow, title, line } = run ? oneVerdict(current) : verdict(current);
   $("result-eyebrow").textContent = eyebrow;
   $("result-title").textContent = title;
   $("result-line").textContent = line;
@@ -1012,18 +1153,46 @@ function showResult(current: Game): void {
       return star;
     }),
   );
-  $("result-stars").hidden = !home;
-  if (home) {
+  $("result-stars").hidden = !home || Boolean(run);
+  if (home && !run) {
     won[room] = stars;
     saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
     if (!last) saved.reached = Math.max(saved.reached, room + 1);
     save();
   }
-  const stats: Array<[string, string]> = [
+  let stats: Array<[string, string]> = [
     ["Bales thrown", `${current.balesHad - current.balesLeft} of ${current.balesHad}`],
     ["Time", `${overAt.toFixed(1)} s`],
   ];
-  if (home && last) {
+  if (run) {
+    const thrown = current.balesHad - current.balesLeft;
+    run.thrown += thrown;
+    run.time += overAt;
+    saved.best = Math.max(saved.best, home ? room + 1 : room);
+    const carry = current.carry;
+    if (home && !last) {
+      // What is still a bale is forked back on to the cart, and the egg is safe where it sits.
+      run.back = current.salvage;
+      run.carry = carry;
+      saved.egg = { room: room + 1, carry };
+      stats = [
+        ["Bales thrown here", String(thrown)],
+        ["Forked back on to the cart", String(run.back)],
+        ["On the cart", `${carry.bales} ${carry.bales === 1 ? "bale" : "bales"}`],
+        ["His shell", shellWords(carry)],
+      ];
+    } else {
+      saved.egg = null;
+      const minutes = Math.floor(run.time / 60);
+      stats = [
+        ["Rooms got through", `${home ? room + 1 : room} of ${LEVELS.length}`],
+        ["Best with one egg", `${saved.best} of ${LEVELS.length}`],
+        ["Bales thrown", String(run.thrown)],
+        ...(home ? ([["His shell", shellWords(carry)], ["Time on the way down", `${minutes}:${String(Math.floor(run.time - minutes * 60)).padStart(2, "0")}`]] as Array<[string, string]>) : []),
+      ];
+    }
+    save();
+  } else if (home && last) {
     const total = LEVELS.reduce((sum, level, index) => sum + (won[index] ?? saved.stars[level.key] ?? 0), 0);
     stats.push(["The whole house", `★ ${total} of ${LEVELS.length * 3}`]);
   }
@@ -1041,7 +1210,17 @@ function showResult(current: Game): void {
   // What the two buttons do depends on where he is: on a roost, home, or in pieces.
   const again = $("again");
   const other = $("other");
-  if (home && !last) {
+  if (run && home && !last) {
+    again.textContent = "Next drop";
+    again.dataset.does = "descend";
+    other.hidden = true;
+  } else if (run) {
+    again.textContent = "Another egg";
+    again.dataset.does = "one";
+    other.textContent = home ? "Back to the front door" : "Leave it there";
+    other.dataset.does = "leave";
+    other.hidden = false;
+  } else if (home && !last) {
     again.textContent = "Next drop";
     again.dataset.does = "descend";
     other.textContent = `${current.level.name} again`;
@@ -1250,6 +1429,7 @@ function drawMap(): void {
       sound.unlock();
       closeMap();
       won.length = 0;
+      run = null;
       fresh(index);
       show("run");
     });
@@ -1282,19 +1462,29 @@ function act(does: string | undefined): void {
   sound.unlock();
   if (does === "descend") descend();
   else if (does === "top") fromTop();
+  else if (does === "one") oneEgg();
+  else if (does === "leave") leave();
   else restart();
 }
 
 $("go").addEventListener("click", () => {
   sound.unlock();
   won.length = 0;
-  if (room !== 0) fresh(0);
+  if (room !== 0 || run) {
+    run = null;
+    fresh(0);
+  }
   show("run");
 });
 $("resume").addEventListener("click", () => {
   sound.unlock();
+  run = null;
   fresh(saved.reached);
   show("run");
+});
+$("one").addEventListener("click", () => {
+  sound.unlock();
+  oneEgg(saved.egg);
 });
 $("let-go").addEventListener("click", () => {
   sound.unlock();
@@ -1354,7 +1544,7 @@ function idle(current: Game, steps: number): void {
       stage.handle(event, current);
       if ($("title").hidden && $("map").hidden) narrate(event, current);
     }
-    if (auto && !arriving && !stage.arriving && $("result").hidden && (LETS[current.level.key]?.(current) ?? true)) {
+    if ((auto || piloted) && !arriving && !stage.arriving && $("result").hidden && (LETS[current.level.key]?.(current) ?? true)) {
       begin();
       return;
     }
@@ -1369,7 +1559,11 @@ if (saved.reached > 0) {
   resume.textContent = `From the roost above ${LEVELS[saved.reached]!.name.replace(/^The /, "the ")}`;
   resume.hidden = false;
 }
-if (asked >= 1 && asked <= LEVELS.length) {
+drawTitle();
+if (single) {
+  // For looking at a room as it is with one egg: `?run&room=5` is a new egg at the fifth room.
+  oneEgg(asked >= 1 && asked <= LEVELS.length ? { room: asked - 1, carry: { cracks: 0, bales: RUN_STOCK, gilt: false } } : null);
+} else if (asked >= 1 && asked <= LEVELS.length) {
   fresh(asked - 1);
   show("run");
 } else {
@@ -1389,6 +1583,17 @@ if (asked >= 1 && asked <= LEVELS.length) {
   begin,
   restart,
   descend,
+  oneEgg,
+  get run() {
+    return run;
+  },
+  /** Put the scripted player in for this room. */
+  drive() {
+    if (!game || game.phase !== "ready") return;
+    driver = scripted(game.level);
+    piloted = true;
+    drawReady();
+  },
   enter(index: number) {
     fresh(index);
     show("run");

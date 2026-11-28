@@ -29,7 +29,7 @@ npm run dev
 ```
 
 Open [http://127.0.0.1:5180](http://127.0.0.1:5180). Add `?auto` to watch the house played
-properly, or `?room=8` to open it at the eighth room.
+properly, `?room=8` to open it at the eighth room, or `?run` to start it with one egg.
 
 - **Tap** anywhere in the kitchen and a bale is thrown there. It takes about half a second to
   arrive, so tap where he is going to be, not where he is.
@@ -187,6 +187,30 @@ for one pot.
 - **Stars**, for each room: get him through; not a crack on him; bales to spare (one in
   each room).
 
+### One egg
+
+**One egg, top to bottom** on the front card is the same fifteen rooms as one game. The hens
+do not mend him and there is no fresh stack of bales: his cracks stay with him, and twenty-two
+bales on a cart are all the straw in the house. At each roost the bales still lying whole in
+the room are forked back on to the cart; one he burst, burned or lost is gone. A third crack,
+the pan, the cat or the hook is the end of that egg, and the card says how many rooms it got
+through. An egg sitting on a roost is kept if the page is shut, and can be gone on with; once
+he is let go it is in play.
+
+Every room is the room it was, and he goes through it the way he always did. Six of them have
+one thing more in them, and nothing else is new:
+
+- **A hamper on a rope** (the Scullery, the Bakehouse) hangs where he is thrown through the
+  air. He goes through it without feeling it, and the three bales in it are yours. The Gun
+  Room's crate is still a crate, and still wants a cannon ball.
+- **The gilder's sieve** (the Mill, the Pantry) is a hoop of gold leaf on an arm out of the
+  wall, with a gold pan for a lid. A bale on the pan and it sheds; under it he is gilded, and
+  the gilt takes his next knock, of any size, and is gone.
+- **A pail of limewash** (the Cistern, the Granary) is the same thing in white: a bale on its
+  pan and it pours, and under it one crack is mended.
+
+Played without a fault the house costs sixteen bales, and four more buy all four pails.
+
 ## Development
 
 ```bash
@@ -209,6 +233,8 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=stillroom 1.7:-1.35,26.9 3.3:-0.45,25.3 4.9:0.45,23.7 6:2,22.6
                                  #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
+npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
+                                 #   npx tsx scripts/rooms.ts run mill pantry   (the one-egg rooms)
 npm run build
 npm run check                    # typecheck, tests and build
 ```

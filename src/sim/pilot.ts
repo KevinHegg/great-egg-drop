@@ -334,6 +334,11 @@ export const PLANS: Record<string, () => Move[]> = {
   yard: () => yardPlan(),
 };
 
+/** The same plan with a bale first on every pail in the room, for a house being done with one egg. Heights are the room's own. */
+export function tipping(level: LevelDef, plan: Move[]): Move[] {
+  return [...level.pails.map((pail) => ({ when: (game: Game) => game.time > 0.05, x: pail.x, y: pail.y + 0.6 })), ...plan];
+}
+
 /** A driver for tests and `?auto`: makes each move, in order, as soon as its moment comes. */
 export function pilot(plan: Move[]): (game: Game) => Input {
   let next = 0;

@@ -133,6 +133,10 @@ export const POP_TOSS = 8.6;
 /** A cannon: how fast it throws what is in it, a ball or him; and how big the ball is. */
 export const SHOT = 12.5;
 export const BALL_R = 0.4;
+/** A pail: how long after the bale lands on it before it is pouring. */
+export const POUR_AFTER = 0.5;
+/** One egg, top to bottom: the straw he starts with. Rooms give none; whole bales come back at each roost. */
+export const RUN_STOCK = 22;
 /** How much a bale stuck in treacle leans, and how fast he wallows down one: it is as sticky on top as behind. */
 export const STUCK_TURN = Math.atan(0.36);
 export const STICKY = 0.5;
@@ -526,7 +530,34 @@ export interface CannonDef {
   pan: { x: number; y: number; w: number };
 }
 
-/** A crate of bales on a rope. A cannon ball breaks it, and the bales in it are the player's. */
+/** What is carried from one room to the next when the house is done with one egg. */
+export interface Carry {
+  cracks: number;
+  bales: number;
+  gilt: boolean;
+}
+
+/**
+ * A pail on an arm out of the wall, over somewhere he passes, with a gold pan for a lid. A bale
+ * thrown on to the pan is held by its rim and tips the pail, and from then on it pours: limewash,
+ * which mends one crack in a shell that has one, or gold leaf, which gilds him. Gilt takes his
+ * next knock, of any size, and is gone with it. A pail that has done its work once is empty. It
+ * is clear of him, in nobody's way, and until a bale is on it nothing in the room can feel it.
+ */
+export interface PailDef {
+  pours: "lime" | "gold";
+  /** The middle of its pan, how wide that is, and how far below it what it pours still reaches him. */
+  x: number;
+  y: number;
+  w: number;
+  drop: number;
+}
+
+/**
+ * A crate of bales on a rope. A cannon ball breaks it, and the bales in it are the player's. A
+ * `wicker` one is a hamper: nothing but straw and withies, with nothing solid about it. He goes
+ * through it without feeling it, and that opens it too.
+ */
 export interface CrateDef {
   x: number;
   y: number;
@@ -534,6 +565,7 @@ export interface CrateDef {
   half: number;
   bales: number;
   rope: number;
+  wicker?: boolean;
 }
 
 /**
@@ -615,6 +647,7 @@ export interface LevelDef {
   cannons: CannonDef[];
   crates: CrateDef[];
   treacles: TreacleDef[];
+  pails: PailDef[];
   skies: SkyDef[];
   pits: PitDef[];
   /** Places there is no way out of: the hook has him out of one in `CAGE` seconds. */
@@ -733,6 +766,7 @@ export const LARDER: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   cats: [{ x: MOUSER_X, y: lowAt(MOUSER_X), x0: -4, x1: 1.9, y0: lowAt(1.9) - 0.4, y1: 21.25 }],
   skies: [],
   pits: [{ x: PIT.x, y: lowAt(PIT.x) - WELL_DEEP, w: PIT.w, pan: FLOOR + 0.7, hung: false }],
@@ -808,6 +842,7 @@ function lowered(level: LevelDef, by: number): LevelDef {
     })),
     crates: level.crates.map((crate) => ({ ...crate, y: crate.y - by, rope: crate.rope - by })),
     treacles: level.treacles.map((each) => ({ ...each, y0: each.y0 - by, y1: each.y1 - by })),
+    pails: level.pails.map((each) => ({ ...each, y: each.y - by })),
     barrels: level.barrels.map((barrel) => ({
       ...barrel,
       y: barrel.y - by,
@@ -970,6 +1005,7 @@ const SCULLERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [
     { x: GAP.x, y: rackAt(GAP.x) - GAP_DEEP, w: GAP.w, pan: rackAt(GAP.x) - GAP_DEEP - GAP.hang, hung: true },
@@ -1099,6 +1135,7 @@ const MILL_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [
     // Anything that comes out of the bottom of the wheel is in the tray.
@@ -1226,6 +1263,7 @@ const BUTTERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [{ x: TURN.x, y: TURN.y - DRUM + 0.05, w: 2.1, pan: TURN.y - DRUM - 0.8, hung: true }],
   cages: [],
@@ -1343,6 +1381,7 @@ const CISTERN_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [{ x: -3.1, y: VAT.lip - GUTTER.drop, w: 1.8, pan: 16.85, hung: true }],
   cages: [],
@@ -1460,6 +1499,7 @@ const SERVERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [],
   cages: [],
@@ -1571,6 +1611,7 @@ const CELLAR_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [{ x: VAULT.x, y: skidAt(SKID.end), w: VAULT.w, pan: VAULT.pan, hung: true }],
   cages: [],
@@ -1680,6 +1721,7 @@ const BAKEHOUSE_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [],
   cages: [],
@@ -1807,6 +1849,7 @@ const PASTRY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [{ x: RANGE.pit, y: RANGE.top, w: RANGE.w, pan: RANGE.pan, hung: false }],
   cages: [],
@@ -1941,6 +1984,7 @@ const PANTRY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [{ x: SKILLET.x, y: SKILLET.pan + 1.6, w: SKILLET.w, pan: SKILLET.pan, hung: true }],
   cages: [],
@@ -2078,6 +2122,7 @@ const GRANARY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [LOFT_GAP.pit, { x: BEHIND.x, y: underAt(FLOOR_X0), w: BEHIND.w, pan: BEHIND.pan, hung: true }, UNDER_GAP.pit],
   cages: [],
@@ -2180,6 +2225,7 @@ const BREAKFAST_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [TILE_GAP.pit],
   cages: [],
@@ -2296,6 +2342,7 @@ const GUNROOM_HERE: LevelDef = {
   cannons: [{ breech: GUN.breech, muzzle: GUN.muzzle, bore: GUN.bore, pan: GUN.pan }],
   crates: [{ x: CRATE.x, y: CRATE.y, half: CRATE.half, bales: 3, rope: deckAt(CRATE.x) - 0.3 }],
   treacles: [],
+  pails: [],
   skies: [],
   pits: [GUN_GAP.pit],
   cages: [],
@@ -2395,6 +2442,7 @@ const STILLROOM_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [TREACLE],
+  pails: [],
   skies: [],
   pits: [{ x: (JAM.x0 + JAM.x1) / 2, y: JAM.y, w: JAM.x1 - JAM.x0, pan: JAM.pan, hung: true }],
   cages: [],
@@ -2503,6 +2551,7 @@ const YARD_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  pails: [],
   skies: [
     // One, two, three: where he comes down, then the gap, then the feather bed. Each bale goes after its own pot.
     { x: SKY.top, every: SKY_EVERY, first: 1 },
@@ -2521,6 +2570,47 @@ const YARD_HERE: LevelDef = {
 export const YARD: LevelDef = lowered(YARD_HERE, STOREY * 14);
 
 export const LEVELS: LevelDef[] = [LARDER, SCULLERY, MILLROOM, BUTTERY, CISTERN, SERVERY, CELLAR, BAKEHOUSE, PASTRY, PANTRY, GRANARY, BREAKFAST, GUNROOM, STILLROOM, YARD];
+
+/** Where the middle of a bale is when it is lying on a pail's lid. */
+function lidOf(pail: PailDef): number {
+  return pail.y + BALE_H / 2 + 0.04;
+}
+
+/** What a room has in it only when the house is being done with one egg, in the Larder's frame. */
+interface Extras {
+  blocks?: Block[];
+  crates?: CrateDef[];
+  pails?: PailDef[];
+  sockets?: SocketDef[];
+}
+
+/**
+ * The same fifteen rooms, for one egg. Nothing in a room is moved or changed and his way through
+ * it is the same; a few rooms have one thing more in them, and none of those is in his way.
+ */
+const RUN_EXTRAS: Record<string, Extras> = {
+  // At the top of the see-saw's throw.
+  scullery: { crates: [{ x: 1.8, y: 24.9, half: 0.45, bales: 3, rope: 28.4, wicker: true }] },
+  // Over the floor with the hole in it, before the hole.
+  mill: { pails: [{ pours: "gold", x: -1, y: 21.2, w: 1.2, drop: 2.6 }] },
+  // Over the ledge he floats out on to, on his way to the roost.
+  cistern: { pails: [{ pours: "lime", x: 2.8, y: 22, w: 1.2, drop: 2.8 }] },
+  // At the top of the kettle's throw.
+  bakehouse: { crates: [{ x: 1.2, y: 26.5, half: 0.45, bales: 3, rope: 27.9, wicker: true }] },
+  // Over the middle shelf, on his way to the glove.
+  pantry: { pails: [{ pours: "gold", x: -1.2, y: 24.9, w: 1.2, drop: 2.6 }] },
+  // Over the bottom floor, before the hole.
+  granary: { pails: [{ pours: "lime", x: -0.4, y: 23.9, w: 1.2, drop: 2.8 }] },
+};
+
+export const RUN_LEVELS: LevelDef[] = LEVELS.map((level, index) => {
+  const extra = RUN_EXTRAS[level.key];
+  if (!extra) return level;
+  const sunk = lowered({ ...level, blocks: extra.blocks ?? [], crates: extra.crates ?? [], pails: extra.pails ?? [], sockets: extra.sockets ?? [] }, STOREY * index);
+  // A pail is thrown at like anything else with a pan: a tap over it is a bale on its lid.
+  const lids: SocketDef[] = sunk.pails.map((pail) => ({ x: pail.x, y0: pail.y - 0.5, y1: pail.y + 2, reach: 0.9, seat: { y: lidOf(pail), turn: 0 } }));
+  return { ...level, blocks: [...level.blocks, ...sunk.blocks], crates: [...level.crates, ...sunk.crates], pails: sunk.pails, sockets: [...lids, ...sunk.sockets, ...level.sockets] };
+});
 
 export type Phase = "ready" | "run" | "home" | "fried" | "broken" | "caught";
 
@@ -2578,7 +2668,11 @@ export type GameEvent =
   | { type: "lever"; id: number; x: number; y: number }
   | { type: "pop"; took: boolean; x: number; y: number }
   | { type: "shot"; what: "ball" | "egg" | "none"; x: number; y: number }
-  | { type: "crate"; bales: number; x: number; y: number }
+  | { type: "crate"; bales: number; by: "ball" | "egg"; x: number; y: number }
+  | { type: "tip"; pours: "lime" | "gold"; x: number; y: number }
+  | { type: "mend"; cracks: number; x: number; y: number }
+  | { type: "gilt"; x: number; y: number }
+  | { type: "flake"; x: number; y: number }
   | { type: "holed"; id: number; x: number; y: number }
   | { type: "thud"; x: number; y: number }
   | { type: "stuck"; id: number; x: number; y: number }
@@ -2671,7 +2765,12 @@ export class Game {
   phase: Phase = "ready";
   cracks = 0;
   balesLeft: number;
+  /** He is gilded: his next knock takes the gilt and not the shell. */
+  gilt = false;
   private gained = 0;
+  /** The straw he came into the room with, when the house is being done with one egg; -1 otherwise. */
+  private readonly brought: number;
+  private readonly tippers: Array<{ def: PailDef; from: number; load: Bale | null; done: boolean }> = [];
   /** Bales he has landed on and burst. */
   burst = 0;
   /** The hardest knock he has taken on something hard, m/s. */
@@ -2784,7 +2883,7 @@ export class Game {
   private readonly shots: Array<{ id: number; x: number; y: number; vx: number; vy: number }> = [];
   private nextShot = 1;
   /** Each crate, while it hangs. */
-  private readonly boxes: Array<{ def: CrateDef; collider: RAPIER.Collider | null }> = [];
+  private readonly boxes: Array<{ def: CrateDef; collider: RAPIER.Collider | null; whole: boolean }> = [];
   /** The sky's own clock, which runs before he is let go as well as after. */
   sky = 0;
   /** How many things each place in the sky has let go, and when the last of them came down on something. */
@@ -2827,9 +2926,14 @@ export class Game {
   private warned = false;
   private homeAt = -1;
 
-  constructor(level: LevelDef = LARDER) {
+  constructor(level: LevelDef = LARDER, carry: Carry | null = null) {
     this.level = level;
-    this.balesLeft = level.bales;
+    this.balesLeft = carry ? carry.bales : level.bales;
+    this.brought = carry ? carry.bales : -1;
+    if (carry) {
+      this.cracks = Math.min(SHELL, Math.max(0, carry.cracks));
+      this.gilt = carry.gilt;
+    }
     this.world = new RAPIER.World({ x: 0, y: -G, z: 0 });
     this.world.timestep = STEP;
 
@@ -3131,9 +3235,12 @@ export class Game {
       this.guns.push({ def, pan: this.plate(def.pan), u, length, ball: true, firedAt: -1 });
     }
     for (const def of level.crates) {
-      const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.half, def.half, 1).setTranslation(def.x, def.y, 0).setFriction(0.8).setRestitution(0), ground);
-      this.boxes.push({ def, collider });
+      const collider = def.wicker ? null : this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.half, def.half, 1).setTranslation(def.x, def.y, 0).setFriction(0.8).setRestitution(0), ground);
+      this.boxes.push({ def, collider, whole: true });
     }
+    // A pail is nothing in the world until a bale is on it: a room with one in it and no straw
+    // spent on it goes, to the step, as the room without it does.
+    for (const def of level.pails) this.tippers.push({ def, from: -1, load: null, done: false });
     for (const def of level.cats) this.mousers.push({ def, state: "asleep", since: 0, wokeAt: -1, x: def.x, y: def.y, from: { x: def.x, y: def.y }, prey: null });
     for (let column = 0; column < level.skies.length; column += 1) {
       this.dropped.push(0);
@@ -3210,7 +3317,31 @@ export class Game {
   /** `burnt` is how far gone a bale on embers is: 0 not alight, 1 ash. `gnawed` is how far the mice have got with it: 0 not started, 1 gone. */
   /** How many bales the room has given him so far: what he started with, and what has come out of crates. */
   get balesHad(): number {
-    return this.level.bales + this.gained;
+    return (this.brought >= 0 ? this.brought : this.level.bales) + this.gained;
+  }
+
+  /** The house is being done with one egg: what he has is what he brought. */
+  get carried(): boolean {
+    return this.brought >= 0;
+  }
+
+  /**
+   * Bales that are still bales: lying in the room, not alight, and not what a machine is
+   * running on. With one egg, these are forked back on to the cart when he is on the roost.
+   */
+  get salvage(): number {
+    const used = new Set<Bale | null>([...this.blowers.map((fan) => fan.load), ...this.racks.map((rack) => rack.bale), ...this.tippers.map((pail) => pail.load)]);
+    return this.live.filter((bale) => bale.lit < 0 && !used.has(bale)).length;
+  }
+
+  /** What he takes down to the next room. */
+  get carry(): Carry {
+    return { cracks: this.cracks, bales: this.balesLeft + this.salvage, gilt: this.gilt };
+  }
+
+  /** Each pail: whether a bale has tipped it, whether it is pouring yet, and whether it has done its work and is empty. */
+  get pails(): Array<{ def: PailDef; tipped: boolean; pouring: boolean; done: boolean }> {
+    return this.tippers.map((pail) => ({ def: pail.def, tipped: pail.from >= 0, pouring: pail.from >= 0 && this.time >= pail.from && !pail.done, done: pail.done }));
   }
 
   get bales(): Array<Pose & { id: number; burnt: number; gnawed: number; stuck: boolean }> {
@@ -3265,7 +3396,7 @@ export class Game {
 
   /** Each crate, and whether it still hangs. */
   get crates(): Array<{ def: CrateDef; whole: boolean }> {
-    return this.boxes.map((crate) => ({ def: crate.def, whole: crate.collider !== null }));
+    return this.boxes.map((crate) => ({ def: crate.def, whole: crate.whole }));
   }
 
   /** Bales on their way in: where each will be, and how far along (0 thrown, 1 there). */
@@ -3610,6 +3741,8 @@ export class Game {
     this.toast();
     this.fire();
     this.rain();
+    this.gather();
+    this.pour();
     if (this.phase !== "run") return;
 
     this.feel();
@@ -3620,8 +3753,10 @@ export class Game {
     // Things move in half a second: if its place has been taken, it comes in on top.
     const y = this.free(bale.x, bale.y, bale.turn) ? bale.y : this.lifted(bale.x, bale.y);
     const stuck = this.sticky(bale.x, y, this.time) !== undefined;
+    // A bale aimed at an empty pail's lid is held there by the rim of it.
+    const lid = this.tippers.find((pail) => pail.load === null && bale.turn === 0 && Math.abs(bale.x - pail.def.x) < 0.01 && Math.abs(y - lidOf(pail.def)) < 0.01);
     const body = this.world.createRigidBody(
-      (stuck ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic())
+      (stuck || lid ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic())
         .setTranslation(bale.x, y, 0)
         .setRotation(quat(bale.turn))
         .enabledTranslations(true, true, false)
@@ -3637,6 +3772,13 @@ export class Game {
     this.live.push({ id: bale.id, body, collider, fall: 0, spent: false, tank: false, washed: false, held: false, lit: -1, born: this.time, stuck });
     this.events.push({ type: "bale", id: bale.id, x: bale.x, y });
     if (stuck) this.events.push({ type: "stuck", id: bale.id, x: bale.x, y });
+    if (lid) {
+      const load = this.live[this.live.length - 1]!;
+      load.spent = true;
+      lid.load = load;
+      lid.from = this.time + POUR_AFTER;
+      this.events.push({ type: "tip", pours: lid.def.pours, x: lid.def.x, y: lid.def.y });
+    }
   }
 
   /** A bale coming down on a plank: how fast it was falling is what the plank will throw with. */
@@ -3965,6 +4107,11 @@ export class Game {
       const push = far > 0.05 ? MINE_SHOVE / far : 0;
       this.eggBody.setLinvel({ x: v.x + away.x * push, y: v.y + (far > 0.05 ? away.y * push : MINE_SHOVE), z: 0 }, true);
       this.knockUntil = this.time + KNOCK_GRACE;
+      if (this.gilt) {
+        this.gilt = false;
+        this.events.push({ type: "flake", x: p.x, y: p.y });
+        continue;
+      }
       this.cracks += 1;
       if (this.cracks > SHELL) {
         this.phase = "broken";
@@ -4390,12 +4537,13 @@ export class Game {
       // A crate is matchwood, and what was in it is the player's.
       for (const crate of this.boxes) {
         const box = crate.def;
-        if (!crate.collider || Math.abs(shot.x - box.x) > box.half + BALL_R * 0.6 || Math.abs(shot.y - box.y) > box.half + BALL_R * 0.6) continue;
-        this.world.removeCollider(crate.collider, true);
+        if (!crate.whole || Math.abs(shot.x - box.x) > box.half + BALL_R * 0.6 || Math.abs(shot.y - box.y) > box.half + BALL_R * 0.6) continue;
+        if (crate.collider) this.world.removeCollider(crate.collider, true);
         crate.collider = null;
+        crate.whole = false;
         this.balesLeft += box.bales;
         this.gained += box.bales;
-        this.events.push({ type: "crate", bales: box.bales, x: box.x, y: box.y });
+        this.events.push({ type: "crate", bales: box.bales, by: "ball", x: box.x, y: box.y });
       }
       if (this.phase === "run" && !this.flight && Math.hypot(shot.x - p.x, shot.y - p.y) < BALL_R + EGG.wide) {
         end();
@@ -4483,6 +4631,40 @@ export class Game {
   }
 
   /** A bale that is no more: burst, or thrown off a brake. */
+  /** A hamper is only withies and straw: he is through it without feeling it, and what was in it is the player's. */
+  private gather(): void {
+    if (this.phase !== "run") return;
+    const p = this.eggBody.translation();
+    for (const crate of this.boxes) {
+      const box = crate.def;
+      if (!box.wicker || !crate.whole || Math.abs(p.x - box.x) > box.half + 0.35 || Math.abs(p.y - box.y) > box.half + 0.45) continue;
+      crate.whole = false;
+      this.balesLeft += box.bales;
+      this.gained += box.bales;
+      this.events.push({ type: "crate", bales: box.bales, by: "egg", x: box.x, y: box.y });
+    }
+  }
+
+  /** A pail that a bale has tipped pours, and what it pours does its work on him once: when he is under it and has a use for it. */
+  private pour(): void {
+    const p = this.eggBody.translation();
+    for (const pail of this.tippers) {
+      const def = pail.def;
+      if (pail.done || pail.from < 0 || this.time < pail.from || this.phase !== "run") continue;
+      if (Math.abs(p.x - def.x) > def.w / 2 || p.y > def.y || p.y < def.y - def.drop) continue;
+      if (def.pours === "gold") {
+        if (this.gilt) continue;
+        this.gilt = true;
+        this.events.push({ type: "gilt", x: p.x, y: p.y });
+      } else {
+        if (this.cracks === 0) continue;
+        this.cracks -= 1;
+        this.events.push({ type: "mend", cracks: this.cracks, x: p.x, y: p.y });
+      }
+      pail.done = true;
+    }
+  }
+
   private scrap(bale: Bale): void {
     this.soft.delete(bale.collider.handle);
     this.world.removeRigidBody(bale.body);
@@ -4796,6 +4978,12 @@ export class Game {
     this.knockUntil = this.time + KNOCK_GRACE;
     this.worst = Math.max(this.worst, jolt);
     this.events.push({ type: "knock", jolt, x: p.x, y: p.y });
+    if (this.gilt) {
+      // The gilt takes it, whatever it was, and is gone.
+      this.gilt = false;
+      this.events.push({ type: "flake", x: p.x, y: p.y });
+      return;
+    }
     this.cracks += jolt >= BREAK ? SHELL + 1 : 1;
     if (this.cracks > SHELL) {
       this.phase = "broken";
