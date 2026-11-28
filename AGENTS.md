@@ -366,9 +366,15 @@ them in passing; they are kept as they were on purpose.
         (`warm()`): the invitation when the front card or the map is up, the score when a run
         ends. A sheet refused once says "Tap to send"; refused again, the card is saved and
         the words copied.
-      - Not done, and raised with the user: a challenge link does not open the Great Egg Run
-        for whoever follows it (the run is still locked until the house is finished), and it
-        carries no score for the game to show.
+      - The challenge's link is `?beat=<score>`, and what it opens is the user's design: "a
+        dialog that distinguishes people who have finished from those who have not", the
+        latter told to "complete all 15 floors to open up the challenge", the former given
+        "the option to start the great egg run or to go to the default pop-up menu". For
+        someone in the middle of a run the user was "not sure what to do": my answer is to
+        offer the run they have, and never to start a new one over it. `showDare()` is that
+        card; `saved.dare` keeps the score until a run beats it, and `runOver()` adds the row
+        that says how the run did against it. The run stays locked for those who have not
+        finished: the link opens nothing for them.
       - Sharing has been tried only against a stand-in share sheet in headless Chrome, never
         on a real iPhone.
     - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since

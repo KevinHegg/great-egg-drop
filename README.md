@@ -248,6 +248,17 @@ the game's address:
 - **The challenge** ("Share score", beside "Run again" on the card that ends a Great Egg Run
   that scored): he rolls into the Empress Hen's nest, under "Beat 3,325" and what the run got.
 
+The address under a challenge ends in `?beat=3325`, and the game opens on a card for it
+instead of the front card. What that card says depends on who has followed the link:
+
+- **the house not yet finished:** what opens the Great Egg Run (all fifteen rooms, any stars,
+  and how many are done), and a button into the kitchen;
+- **a run under way:** that run is offered, since it can beat the score as well as a new one;
+- **otherwise:** a button that starts the Great Egg Run, and the player's own best.
+
+Each has "To the front door" as well. The score is kept, so the card that ends the next run
+says whether it was beaten, and by how much it fell short if not.
+
 A card is a GIF of about 150 to 220 KB. Each shows one small scene with a camera that does
 not move, so a frame keeps only what is different from the one before. The first frame is
 drawn on the player's phone, with their score and the address the game is being played at

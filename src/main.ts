@@ -22,6 +22,8 @@ interface Saved {
    * whole house once, with any stars: the run is for someone who knows the rooms.
    */
   runOpen: boolean;
+  /** The score a friend's challenge link asked to have beaten, until it is; or nothing. */
+  dare: number | null;
 }
 
 /** Where a Great Egg Run stands: the room its egg is at the top of, what that egg has, and the eggs there are, counting it. */
@@ -29,6 +31,12 @@ interface Standing {
   room: number;
   carry: Carry;
   eggs: number;
+}
+
+/** A score to beat, as it comes off a link or out of storage: a whole number that a run could be, or nothing. */
+function dared(value: unknown): number | null {
+  const score = Math.floor(Number(value));
+  return score >= 1 && score <= 99_999 ? score : null;
 }
 
 function load(): Saved {
@@ -53,9 +61,9 @@ function load(): Saved {
     // Open to whoever has finished the house, and left open for whoever was already running it
     // before it was kept behind the house.
     const runOpen = Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null;
-    return { stars, reached, muted: Boolean(raw.muted), score, eggRun, runOpen };
+    return { stars, reached, muted: Boolean(raw.muted), score, eggRun, runOpen, dare: dared(raw.dare) };
   } catch {
-    return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null, runOpen: false };
+    return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null, runOpen: false, dare: null };
   }
 }
 
@@ -69,6 +77,20 @@ function save(): void {
 
 const saved = load();
 const auto = new URLSearchParams(location.search).has("auto");
+/**
+ * `?beat=3325` is how a shared score arrives: the link under a challenge card. It is kept, so
+ * that the run it is answered with can say whether it did; and taken off the address, so that
+ * the page opened again later is the game and not the challenge.
+ */
+const arrived = dared(new URLSearchParams(location.search).get("beat"));
+if (arrived !== null) {
+  saved.dare = arrived;
+  save();
+  const rest = new URLSearchParams(location.search);
+  rest.delete("beat");
+  const query = rest.toString();
+  history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}`);
+}
 /** `?run` starts the Great Egg Run straight away, and opens it for good: the way in for testing. */
 const single = new URLSearchParams(location.search).has("run");
 if (single && !saved.runOpen) {
@@ -224,16 +246,20 @@ const FEATURE: Record<string, string> = {
   yard: "A falling sky",
 };
 
-function show(id: "title" | "result" | "run"): void {
+function show(id: "title" | "dare" | "result" | "run"): void {
   $("title").hidden = id !== "title";
+  $("dare").hidden = id !== "dare";
   $("result").hidden = id !== "result";
-  $("hud").hidden = id === "title";
+  $("hud").hidden = id === "title" || id === "dare";
   drawReady();
 }
 
+/** Whether a card that stands before the game is up: the front card, or a challenge that has come by a link. */
+const fronted = (): boolean => !$("title").hidden || !$("dare").hidden;
+
 /** The bar that waits for him to be let go: there whenever he is sitting ready and nothing else is up. */
 function drawReady(): void {
-  const waiting = Boolean(game) && game!.phase === "ready" && $("title").hidden && $("result").hidden && !driver && !stage.arriving;
+  const waiting = Boolean(game) && game!.phase === "ready" && !fronted() && $("result").hidden && !driver && !stage.arriving;
   $("ready").hidden = !waiting;
   // A room with a mine in it says so while there is time to look: twice in a sitting, and then no more.
   const brief = $("brief");
@@ -319,7 +345,7 @@ function drawHud(current: Game): void {
     eggs.textContent = String(run.eggs);
   }
   // Nothing is shown over the room but this, and this only while he is on his way down it.
-  $("tally").hidden = current.phase === "ready" || !$("title").hidden || !$("result").hidden;
+  $("tally").hidden = current.phase === "ready" || fronted() || !$("result").hidden;
 }
 
 function drawSound(): void {
@@ -1206,6 +1232,36 @@ function drawStats(stats: Array<[string, string]>, note = ""): void {
   );
 }
 
+// ------------------------------------------------------------------ a challenge, come by a link
+
+/**
+ * The card a challenge link opens on. What it says and offers depends on who has followed it:
+ * someone who has not finished the house is told what opens the run, and offered the kitchen;
+ * someone with a run under way is offered that run, which can beat the score as well as a new
+ * one could, and is not thrown away for it; anyone else is offered a run. All of them can go
+ * to the front card instead.
+ */
+function showDare(score: number): void {
+  const go = $("dare-go");
+  $("dare-title").textContent = `Beat ${points(score)}`;
+  const said = `A friend scored ${points(score)} on the Great Egg Run`;
+  if (!saved.runOpen) {
+    const done = LEVELS.filter((level) => (saved.stars[level.key] ?? 0) > 0).length;
+    $("dare-line").textContent = `${said}. It opens when you have got the Egg King home through all ${LEVELS.length} rooms of the kitchen, with any stars. ${done === 0 ? "None done yet." : `${done} done so far.`}`;
+    go.textContent = saved.reached > 0 ? "Carry on in the kitchen" : "Into the kitchen";
+    go.dataset.does = saved.reached > 0 ? "resume" : "go";
+  } else if (saved.eggRun) {
+    $("dare-line").textContent = `${said}. You have a run under way, at room ${saved.eggRun.room + 1} of ${LEVELS.length} with ${some(saved.eggRun.eggs, "egg")}: it can beat that.`;
+    go.textContent = "Carry on with my run";
+    go.dataset.does = "one";
+  } else {
+    $("dare-line").textContent = `${said}: all ${LEVELS.length} rooms as one game, on ${RUN_EGGS} eggs and a cart of straw. ${saved.score > 0 ? `Your best is ${points(saved.score)}.` : "You have not run it yet."}`;
+    go.textContent = "Start the Great Egg Run";
+    go.dataset.does = "one";
+  }
+  show("dare");
+}
+
 // ------------------------------------------------------------------ sharing
 
 const inviteCard = (): CardSpec => ({ kind: "invite", link: gameLink() });
@@ -1286,10 +1342,17 @@ function runOver(title: string, line: string, rooms: number, eggs: number, bales
   $("result-title").textContent = title;
   $("result-line").textContent = line;
   const best: [string, string] = [score > before && before > 0 ? "The best before" : "Best", points(score > before && before > 0 ? before : saved.score)];
+  // A run made in answer to a friend's score says how it did against it; once beaten, that is the end of it.
+  const dare = saved.dare;
+  const answer: Array<[string, string]> = dare === null ? [] : [["The challenge", `${points(dare)} · ${score > dare ? "beaten" : score === dare ? "matched" : `${points(dare - score)} short`}`]];
+  if (dare !== null && score > dare) {
+    saved.dare = null;
+    save();
+  }
   drawStats(
     done
-      ? [[`${rooms} rooms × ${RUN_POINTS.room}`, points(rooms * RUN_POINTS.room)], [`${some(eggs, "egg")} left × ${RUN_POINTS.egg}`, points(eggs * RUN_POINTS.egg)], [`${some(bales, "bale")} left × ${RUN_POINTS.bale}`, points(bales * RUN_POINTS.bale)], ["Score", points(score)], best]
-      : [[`${some(rooms, "room")} got through × ${RUN_POINTS.room}`, points(score)], best],
+      ? [[`${rooms} rooms × ${RUN_POINTS.room}`, points(rooms * RUN_POINTS.room)], [`${some(eggs, "egg")} left × ${RUN_POINTS.egg}`, points(eggs * RUN_POINTS.egg)], [`${some(bales, "bale")} left × ${RUN_POINTS.bale}`, points(bales * RUN_POINTS.bale)], ["Score", points(score)], ...answer, best]
+      : [[`${some(rooms, "room")} got through × ${RUN_POINTS.room}`, points(score)], ...answer, best],
     done ? "" : HOW_LOST,
   );
   const again = $("again");
@@ -1678,6 +1741,15 @@ $("resume").addEventListener("click", () => {
   fresh(saved.reached);
   show("run");
 });
+$("dare-go").addEventListener("click", () => {
+  const does = $("dare-go").dataset.does;
+  $(does === "resume" ? "resume" : does === "go" ? "go" : "one").click();
+});
+$("dare-door").addEventListener("click", () => {
+  sound.unlock();
+  drawTitle();
+  show("title");
+});
 $("one").addEventListener("click", () => {
   if (!saved.runOpen) return;
   sound.unlock();
@@ -1725,7 +1797,7 @@ window.addEventListener("keydown", (event) => {
   }
   if (key === "r") restart();
   else if (key === "m") toggleSound();
-  else if ((key === " " || key === "enter") && game?.phase === "ready" && $("result").hidden && $("title").hidden) begin();
+  else if ((key === " " || key === "enter") && game?.phase === "ready" && $("result").hidden && !fronted()) begin();
 });
 
 // ------------------------------------------------------------------ the loop
@@ -1768,7 +1840,7 @@ function idle(current: Game, steps: number): void {
     current.wait();
     for (const event of current.drain()) {
       stage.handle(event, current);
-      if ($("title").hidden && $("map").hidden) narrate(event, current);
+      if (!fronted() && $("map").hidden) narrate(event, current);
     }
     if ((auto || piloted) && !arriving && !stage.arriving && $("result").hidden && (LETS[current.level.key]?.(current) ?? true)) {
       begin();
@@ -1792,6 +1864,8 @@ if (single) {
 } else if (asked >= 1 && asked <= LEVELS.length) {
   fresh(asked - 1);
   show("run");
+} else if (arrived !== null) {
+  showDare(arrived);
 } else {
   show("title");
 }

@@ -123,7 +123,8 @@ export type Shared = "shared" | "cancelled" | "again" | "saved" | "failed";
 
 /** With `plainly`, the share sheet is not tried at all: for a browser that has one and will not open it. */
 export async function share(spec: CardSpec, plainly = false): Promise<Shared> {
-  const text = shareText(spec, gameUrl());
+  // A challenge's address carries the score, so that the game can say what there is to beat.
+  const text = shareText(spec, spec.kind === "challenge" && spec.score ? `${gameUrl()}?beat=${spec.score}` : gameUrl());
   let card: File | null = null;
   try {
     card = await prepare(spec);

@@ -491,6 +491,7 @@ button {
 
 /* The map: the whole house in section down the left, and a line for each room beside it. */
 #app.mapping #title,
+#app.mapping #dare,
 #app.mapping #result,
 #app.mapping #brief,
 #app.mapping #ready {
