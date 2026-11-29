@@ -63,6 +63,9 @@ test("the Windy Tower is seven rooms, each under the same law, and none of them 
     assert.ok(ANSWERS[level.key], `${level.name} has an answer here`);
   }
   assert.equal(tower.levels.at(-1)!.ends, "nest");
+  // Its clock runs a little fast, and only a little: slow falling is still the look of it.
+  assert.ok(tower.pace! > 1 && tower.pace! * tower.pace! * LOW < 0.75, "shown faster than it falls, and still slower than the kitchen");
+  assert.equal(TOWERS.darts!.pace, undefined, "the Dart Gun Tower keeps the kitchen's time");
   for (const level of LEVELS) assert.equal(level.gravity, undefined, `${level.name} is under the kitchen's own law`);
 });
 

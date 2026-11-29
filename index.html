@@ -59,16 +59,19 @@
         <p class="eyebrow" id="title-eyebrow">Fifteen rooms of the kitchen</p>
         <h1 id="title-name">The Great<br />Egg Drop</h1>
         <p class="story" id="title-story">The Queen wants an omelette. The Egg King wants his mother.</p>
-        <p class="story small" id="title-how">He falls through her kitchen by himself. All you can do is throw straw: <b>tap, and a bale lands there a moment later.</b> Straw is soft. Nothing else in a kitchen is. And keep him moving: if he stops, the Queen's hook comes down for him.</p>
-        <p class="story small" id="title-roost">A hen keeps a roost at the bottom of each room. Once he is on it he is safe, and a fall further down only sends him back that far.</p>
-        <p class="goals"><b>★</b> Get him through <b>★</b> Not a crack on him <b>★</b> Straw to spare</p>
+        <p class="story small" id="title-how">He falls by himself. <b>Tap, and a bale of straw lands there.</b></p>
         <button type="button" class="primary" id="go">Into the kitchen</button>
         <button type="button" class="second" id="resume" hidden></button>
         <button type="button" class="second" id="one">The Great Egg Run</button>
         <p class="note" id="one-shut" hidden></p>
-        <p class="note" id="one-how">15 eggs and a cart of straw. <b>100</b> a room. At the bottom: <b>100</b> an egg left, <b>25</b> a bale left.</p>
-        <button type="button" class="second" id="tower-door">New: the Dart Gun Tower</button>
-        <button type="button" class="second" id="tower-door-2">The Windy Tower</button>
+        <div class="duo">
+          <button type="button" id="how">How to play</button>
+          <button type="button" id="towers" aria-expanded="false" aria-controls="tower-doors"><span id="towers-say">Towers</span><i id="towers-new">new</i></button>
+        </div>
+        <div id="tower-doors" hidden>
+          <button type="button" class="second" id="tower-door">The Dart Gun Tower</button>
+          <button type="button" class="second" id="tower-door-2">The Windy Tower</button>
+        </div>
         <p class="older" id="older"><button type="button" class="link" id="share-game">Share the game</button> &middot; Earlier: <a href="streets/">six streets</a> &middot; <a href="gauntlet/">gauntlet</a></p>
       </section>
 
@@ -105,6 +108,29 @@
           <button type="button" class="share" id="map-share">Share</button>
           <button type="button" id="map-menu" hidden>Menu</button>
           <button type="button" id="map-quit" hidden>Give up</button>
+        </div>
+      </section>
+
+      <!-- How it is played, a card at a time. A phone on its side shows this and nothing else: the left says to turn it back. -->
+      <section id="guide" hidden>
+        <div id="turn">
+          <div id="turn-art"></div>
+          <p class="turn-say">Turn back to portrait to play</p>
+          <p class="turn-sub">He waits where you left him.</p>
+        </div>
+        <div id="cards">
+          <p class="eyebrow">How to play &middot; <span id="guide-count"></span></p>
+          <div id="guide-art"></div>
+          <div id="guide-words">
+            <h2 id="guide-title"></h2>
+            <p id="guide-line"></p>
+          </div>
+          <div id="guide-nav">
+            <button type="button" id="guide-prev" aria-label="The card before">&lsaquo;</button>
+            <div id="guide-dots"></div>
+            <button type="button" id="guide-next" aria-label="The next card">&rsaquo;</button>
+          </div>
+          <button type="button" id="guide-shut">Back</button>
         </div>
       </section>
     </main>

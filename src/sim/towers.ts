@@ -19,6 +19,13 @@ export interface Tower {
   levels: LevelDef[];
   /** Its Great Egg Run: how many eggs there are to get down it, and the straw on the cart at the top. */
   run: { eggs: number; stock: number };
+  /**
+   * How fast its clock runs against the kitchen's, where that is not the same. The rooms are
+   * none the wiser: every second of theirs is simply shown in less time. The user, of the Windy
+   * Tower: "low gravity is still at play, which is fine except that maybe the movement of the
+   * egg is too slow. We don't have to speed it up to normal, but let's speed it up a little bit."
+   */
+  pace?: number;
 }
 
 /** How hard things fall in the trial tower: a third as hard as in the kitchen, and a little over. */
@@ -555,6 +562,8 @@ const WINDY: Tower = {
   how: "Things fall slowly in this house, so the wind is stronger than the fall. A fan on a wall blows him across the room. A wind tower on the floor holds him up in the air. Tap, and a bale lands there a moment later.",
   levels: [LONG_FALL, CROSSWIND, UPDRAUGHT_ROOM, TOAST_RACK, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
   run: { eggs: 7, stock: 16 },
+  // A quarter faster: a fall takes 1.35 times what it would in the kitchen, where it took 1.7.
+  pace: 1.25,
 };
 
 /** By the name on the address: `rocket` is what this one was called while it was the Slow Tower. */

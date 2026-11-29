@@ -416,14 +416,72 @@ button {
   flex: 1;
 }
 
-.goals {
-  margin: 10px 0 0;
-  font-size: 15px;
-  font-weight: 600;
+/* Two lesser buttons side by side on the front card: how it is played, and the other houses. */
+.duo {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
 }
 
-.goals b {
-  color: var(--vermilion);
+.card .duo button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 17px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+/* The other houses are folded away until they are asked for; a turned arrow says which way it is. */
+#towers::after {
+  content: " \25BE";
+}
+
+#towers[aria-expanded="true"]::after {
+  content: " \25B4";
+}
+
+#towers-new {
+  margin-left: 6px;
+  padding: 1px 6px 2px;
+  border-radius: 9px;
+  background: var(--vermilion);
+  color: #fff6e6;
+  font-size: 12px;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  vertical-align: 2px;
+}
+
+#tower-doors {
+  margin-top: 10px;
+  padding: 0 10px 10px;
+  border: 2px dashed rgb(29 21 18 / 0.45);
+  border-radius: 8px;
+}
+
+#tower-doors button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  font-size: 17px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+/* On a short phone the front card gives up a little of its name before it gives up a button. */
+@media (max-height: 620px) and (orientation: portrait) {
+  #title h1 {
+    font-size: 40px;
+  }
+
+  #title .story {
+    margin: 4px 0;
+    font-size: 18px;
+  }
+
+  #title .story.small {
+    font-size: 16px;
+  }
 }
 
 /* A line of small print under a button or a tally: how the Great Egg Run is scored. */
@@ -725,4 +783,220 @@ button {
     width: 420px;
     transform: translateX(-50%);
   }
+}
+
+/* ------------------------------------------------------------------ how it is played */
+
+/* The cards that say how it is played. Upright, they are a card over everything else. */
+#guide {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px 3vw calc(14px + var(--safe-bottom));
+  background: rgb(29 21 18 / 0.78);
+  touch-action: none;
+}
+
+#turn {
+  display: none;
+}
+
+#cards {
+  width: min(94vw, 460px);
+  padding: 16px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: var(--vellum);
+  box-shadow: inset 0 0 0 3px var(--vellum), inset 0 0 0 5px var(--gold), 6px 6px 0 rgb(29 21 18 / 0.8);
+  text-align: center;
+}
+
+#guide-art {
+  height: 150px;
+  margin: 6px 0 2px;
+}
+
+#guide-art svg,
+#turn-art svg {
+  display: block;
+  width: auto;
+  height: 100%;
+  margin: 0 auto;
+}
+
+#guide-title {
+  margin: 4px 0 6px;
+  font: 700 31px/1 var(--display);
+}
+
+/* Room for the longest of them, so that the arrows stay where they are from card to card. */
+#guide-line {
+  min-height: 5em;
+  margin: 0;
+  font: 500 18px/1.25 var(--ui);
+}
+
+#guide-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+#guide-nav button {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0 0 5px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+  font: 700 34px/1 var(--ui);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+#guide-nav button:disabled {
+  opacity: 0.3;
+  box-shadow: none;
+}
+
+#guide-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+#guide-dots i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+#guide-dots i.on {
+  background: var(--vermilion);
+}
+
+#guide-shut {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: 700 17px var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+/* A phone on its side: nothing but this. On the left, what to do about it; on the right, the cards. */
+#guide.lying {
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+  background: #33261f;
+}
+
+#guide.lying #turn {
+  display: flex;
+  flex: 0 0 34%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: var(--vellum);
+  text-align: center;
+}
+
+#turn-art {
+  height: min(46vh, 170px);
+}
+
+/* The phone in the drawing does what is asked of the one in the hand. */
+#turn-art .phone {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: upright 2.8s ease-in-out infinite;
+}
+
+@keyframes upright {
+  0%,
+  18% {
+    transform: rotate(-90deg);
+  }
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.turn-say {
+  text-wrap: balance;
+  margin: 8px 0 2px;
+  font: 700 25px/1.05 var(--display);
+}
+
+.turn-sub {
+  margin: 0;
+  font: 600 15px var(--ui);
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+#guide.lying #cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(90px, 30%) 1fr;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  width: auto;
+  min-width: 0;
+  padding: 10px 16px;
+  text-align: left;
+}
+
+#guide.lying .eyebrow,
+#guide.lying #guide-nav {
+  grid-column: 1 / -1;
+}
+
+#guide.lying #guide-art {
+  height: min(100%, 150px);
+  min-height: 0;
+  margin: 0;
+}
+
+#guide.lying #guide-art svg {
+  width: 100%;
+}
+
+#guide.lying #guide-title {
+  font-size: 27px;
+}
+
+#guide.lying #guide-line {
+  min-height: 0;
+  font-size: 17px;
+}
+
+#guide.lying #guide-nav {
+  margin-top: 0;
+}
+
+#guide.lying #guide-nav button {
+  width: 46px;
+  height: 46px;
+}
+
+#guide.lying #guide-shut {
+  display: none;
 }

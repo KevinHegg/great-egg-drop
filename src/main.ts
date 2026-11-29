@@ -4,6 +4,7 @@ import { Stage } from "./render/stage";
 import { BOIL, Game, IDLE, KEG_SHAKE, LEVELS as KITCHEN, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
 import { TOWERS, TOWER_DOORS } from "./sim/towers";
+import { TURN_ART, guideCards } from "./guide";
 import { share } from "./share";
 import { beatFrom } from "./share-link";
 
@@ -13,6 +14,7 @@ import { beatFrom } from "./share-link";
  * changes it.
  */
 const tower = TOWERS[new URLSearchParams(location.search).get("tower") ?? ""] ?? null;
+const PACE = tower?.pace ?? 1;
 const LEVELS = tower ? tower.levels : KITCHEN;
 const STORAGE_KEY = tower ? `eggscape:tower:${tower.key}:v1` : "eggscape:kitchen:v2";
 /** The Great Egg Run of whichever house this is: its rooms, its eggs, its cart, and what a run of it scores. */
@@ -283,6 +285,43 @@ function show(id: "title" | "dare" | "result" | "run"): void {
   drawReady();
 }
 
+// ------------------------------------------------------------------ how it is played
+
+/**
+ * A phone on its side: the house is all height, and there is no playing it like that. So the
+ * game stops where it is, the left of the screen says to turn the phone back, and the right is
+ * the cards that say how it is played. The user: "landscape becomes an opportunity to learn
+ * how to play the game". A short, wide window is the same case; a desktop's is not.
+ */
+const FLAT = matchMedia("(orientation: landscape) and (max-height: 520px)");
+const GUIDE = guideCards(tower, EGGS, RUN_POINTS);
+let guideOpen = false;
+let guideAt = 0;
+
+/** Whether the cards are up: asked for from the front card, or because the phone is on its side. */
+const guiding = (): boolean => guideOpen || FLAT.matches;
+
+function drawGuide(): void {
+  const host = $("guide");
+  host.hidden = !guiding();
+  host.classList.toggle("lying", FLAT.matches);
+  if (host.hidden) return;
+  const card = GUIDE[guideAt]!;
+  $("guide-art").innerHTML = card.art;
+  $("guide-title").textContent = card.title;
+  $("guide-line").textContent = card.line;
+  $("guide-count").textContent = `${guideAt + 1} of ${GUIDE.length}`;
+  $("guide-dots").replaceChildren(...GUIDE.map((_, index) => Object.assign(document.createElement("i"), { className: index === guideAt ? "on" : "" })));
+  ($("guide-prev") as HTMLButtonElement).disabled = guideAt === 0;
+  ($("guide-next") as HTMLButtonElement).disabled = guideAt === GUIDE.length - 1;
+  if (!$("turn-art").firstChild) $("turn-art").innerHTML = TURN_ART;
+}
+
+function turnGuide(by: number): void {
+  guideAt = Math.min(GUIDE.length - 1, Math.max(0, guideAt + by));
+  drawGuide();
+}
+
 /** Whether a card that stands before the game is up: the front card, or a challenge that has come by a link. */
 const fronted = (): boolean => !$("title").hidden || !$("dare").hidden;
 
@@ -508,9 +547,10 @@ function drawTitle(): void {
   // The doors to the other houses: from the kitchen, each tower, the newest first; from a tower, the kitchen and the other tower.
   const others = TOWER_DOORS.filter((each) => each !== tower);
   const doors = [$("tower-door"), $("tower-door-2")];
-  const ways: { say: string; to: string }[] = tower
-    ? [{ say: "Back to the Queen's kitchen", to: "" }, ...others.map((each) => ({ say: each.name, to: each.key }))]
-    : others.map((each, index) => ({ say: index === 0 ? `New: ${each.name.replace(/^The /, "the ")}` : each.name, to: each.key }));
+  const ways: { say: string; to: string }[] = tower ? [{ say: "The Queen's kitchen", to: "" }, ...others.map((each) => ({ say: each.name, to: each.key }))] : others.map((each) => ({ say: each.name, to: each.key }));
+  // They are folded away under one button until they are asked for: the front card is the way in to this house first.
+  $("towers-say").textContent = tower ? "Other houses" : "Towers";
+  $("towers-new").hidden = tower !== null;
   doors.forEach((door, index) => {
     const way = ways[index];
     door.hidden = !way;
@@ -523,18 +563,16 @@ function drawTitle(): void {
     $("title-eyebrow").textContent = `${LEVELS.length} rooms of ${tower.of}`;
     $("title-name").textContent = tower.name;
     $("title-story").textContent = "The same Egg King, and the same straw. A different house.";
-    $("title-how").textContent = tower.how;
-    $("title-roost").hidden = true;
+    // Its law, and no more: how the house is played is on the cards, a tap away.
+    $("title-how").replaceChildren(Object.assign(document.createElement("b"), { textContent: `${tower.law}.` }));
     $("go").textContent = "Into the tower";
-    $("one-how").innerHTML = `${EGGS} eggs and a cart of straw. <b>${RUN_POINTS.room}</b> a room. At the bottom: <b>${RUN_POINTS.egg}</b> an egg left, <b>${RUN_POINTS.bale}</b> a bale left.`;
     $("older").hidden = true;
   }
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
   one.disabled = !saved.runOpen;
   one.textContent = !saved.runOpen ? "The Great Egg Run · locked" : saved.eggRun ? `The Great Egg Run · room ${saved.eggRun.room + 1} of ${LEVELS.length}` : `The Great Egg Run${best}`;
-  // Under it: how it is scored; or, while it is shut, what opens it and how far off that is.
-  $("one-how").hidden = !saved.runOpen;
+  // Under it, while it is shut: what opens it and how far off that is. How it is scored is on the cards.
   const shut = $("one-shut");
   shut.hidden = saved.runOpen;
   const done = LEVELS.filter((level) => (saved.stars[level.key] ?? 0) > 0).length;
@@ -542,7 +580,7 @@ function drawTitle(): void {
   const resume = $("resume");
   resume.hidden = saved.reached === 0;
   resume.textContent = `Continue · ${LEVELS[saved.reached]!.name}`;
-  shut.textContent = `Opens when he is home: all ${LEVELS.length} rooms, with any stars. ${done === 0 ? "None done yet." : `${done} done.`}`;
+  shut.textContent = `Opens when all ${LEVELS.length} rooms are done. ${done === 0 ? "None yet." : `${done} so far.`}`;
 }
 
 /** Off the roost and down into the next room, where he sits on the hatch until he is let go. */
@@ -1843,6 +1881,34 @@ $("go").addEventListener("click", () => {
   }
   show("run");
 });
+$("towers").addEventListener("click", () => {
+  const doors = $("tower-doors");
+  doors.hidden = !doors.hidden;
+  $("towers").setAttribute("aria-expanded", String(!doors.hidden));
+  if (!doors.hidden) doors.scrollIntoView({ block: "nearest" });
+});
+$("how").addEventListener("click", () => {
+  guideOpen = true;
+  guideAt = 0;
+  drawGuide();
+});
+$("guide-shut").addEventListener("click", () => {
+  guideOpen = false;
+  drawGuide();
+});
+$("guide-prev").addEventListener("click", () => turnGuide(-1));
+$("guide-next").addEventListener("click", () => turnGuide(1));
+{
+  // And a swipe across the card turns it, as a page is turned.
+  let from: number | null = null;
+  $("cards").addEventListener("pointerdown", (event) => (from = event.clientX));
+  $("cards").addEventListener("pointerup", (event) => {
+    const moved = from === null ? 0 : event.clientX - from;
+    from = null;
+    if (Math.abs(moved) > 40) turnGuide(moved < 0 ? 1 : -1);
+  });
+}
+FLAT.addEventListener("change", drawGuide);
 for (const id of ["tower-door", "tower-door-2"]) {
   $(id).addEventListener("click", (event) => {
     // One house to the other is a page of its own: each keeps its own stars.
@@ -1916,6 +1982,11 @@ window.addEventListener("keydown", (event) => {
     if (key === "escape" || key === "enter" || key === " ") closeMap();
     return;
   }
+  if (guiding()) {
+    if (key === "arrowleft" || key === "arrowright") turnGuide(key === "arrowleft" ? -1 : 1);
+    else if (key === "escape" && guideOpen) $("guide-shut").click();
+    return;
+  }
   if (key === "r") restart();
   else if (key === "m") toggleSound();
   else if ((key === " " || key === "enter") && game?.phase === "ready" && $("result").hidden && !fronted()) begin();
@@ -1923,9 +1994,12 @@ window.addEventListener("keydown", (event) => {
 
 // ------------------------------------------------------------------ the loop
 
-stage.app.on("update", (dt: number) => {
+stage.app.on("update", (frame: number) => {
   const current = game;
-  if (!current) return;
+  // On its side, the game waits: nothing falls while there is nothing to be seen of it.
+  if (!current || FLAT.matches) return;
+  // A tower may keep a faster clock than the kitchen's: all of it, what is seen with what happens.
+  const dt = frame * PACE;
   accumulator = Math.min(0.1, accumulator + dt);
   const steps = Math.floor(accumulator / STEP);
   accumulator -= steps * STEP;
@@ -1933,6 +2007,7 @@ stage.app.on("update", (dt: number) => {
   else idle(current, steps);
   coach(current);
   drawHud(current);
+  stage.survey(current.phase === "ready" ? readyCover() : null);
   stage.sync(current, dt);
   landed();
   if (current.over && !resultShown && resultAt >= 0 && current.time >= resultAt) {
@@ -1946,6 +2021,15 @@ stage.app.on("update", (dt: number) => {
     if (auto && current.phase === "home" && room < LEVELS.length - 1) descend();
   }
 });
+
+/** How much of the foot of the screen the bar that waits for him covers, with what is said over it: the room is shown above that. */
+function readyCover(): number {
+  const bar = $("ready");
+  if (bar.hidden || $("hud").hidden) return 96;
+  const brief = $("brief");
+  const top = Math.min(bar.getBoundingClientRect().top, brief.hidden ? Infinity : brief.getBoundingClientRect().top);
+  return Math.max(0, window.innerHeight - top + 8);
+}
 
 /** He has come down on the hatch: now he can be let go. */
 function landed(): void {
@@ -1973,6 +2057,7 @@ function idle(current: Game, steps: number): void {
 await loadPhysics();
 fresh(0);
 drawSound();
+drawGuide();
 drawTitle();
 if (single) {
   // For looking at a room as it is in the run: `?run&room=5` is a new run that begins at the fifth room.

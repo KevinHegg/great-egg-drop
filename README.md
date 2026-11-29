@@ -47,7 +47,20 @@ properly, `?room=8` to open it at the eighth room, or `?run` to start the Great 
   **Continue** on the front card goes back in at the lowest roost he has been got to.
 - At the top of a room he sits on a hatch until you let him go, so there is time to look
   the room over first. That is so after every go, and not only the first: a do-over waits
-  for **Let him go** as well.
+  for **Let him go** as well. While he sits there the camera stands back far enough to show
+  **the whole room** above the bar that waits for him, and comes in again when he is let go.
+  On a phone it used to show the top of the room and hide the bottom third behind that bar:
+  the user, of the towers, "the camera doesn't pan to the bottom quickly enough so that the
+  player does not have time to understand the visual challenge". As he falls the camera also
+  goes a little ahead of him.
+- **How to play** on the front card opens eight cards (nine in a tower), a drawing and a
+  line or two each, with arrows, dots and a swipe to go between them (`src/guide.ts`). The
+  front card itself says one line of it and no more, and the other houses are folded away
+  under **Towers** until they are asked for: the user found it "cluttered and muddled".
+- **A phone on its side** cannot show a house that is all height. The game stops where it
+  is; the left of the screen says to turn back to portrait, and the right is the same cards.
+  It is taken to be on its side when the window is wider than it is tall and no more than
+  520 px high, so a desktop window is left alone.
 
 One bale does three jobs:
 
@@ -235,7 +248,7 @@ through.
 
 - **Score.** A hundred for every room got through. At the bottom of the house, a hundred for
   every egg left and twenty-five for every bale still on the cart. A house got through always beats
-  one that was not. The game says so in three places: under the button on the front card, on
+  one that was not. The game says so in three places: on the last of the How to play cards, on
   the card for a lost egg (what the run is worth so far, and what the bottom adds), and line
   by line on the last card.
 - **More eggs.** An egg that gets to a roost still gilded is another egg in the basket; the
@@ -274,7 +287,7 @@ things in his way". Asked whether to build it or first harden the Long Fall, the
 and the Toast Rack, they said: "Do all four." Both are done, and both towers have a door on
 the front card.
 
-**The Windy Tower** is at `?tower=windy` (and a button on the front card): seven rooms, in
+**The Windy Tower** is at `?tower=windy` (and a button under Towers on the front card): seven rooms, in
 the kitchen's look, and its own Great Egg Run. A tower is a list of rooms, a law and a run
 (`src/sim/towers.ts`). The law here is `gravity: 0.35`, and everything in a room falls by it:
 him, the straw, the pots. That is what makes it windy: a fan's push is the same as in the

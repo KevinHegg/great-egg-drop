@@ -181,6 +181,10 @@ export class Stage {
   /** Where the camera has been told to look while a card is up, and a request to work that out. */
   private held: number | null = null;
   private holdAsk: { lowest: number; cover: number; highest: number | null } | null = null;
+  /** While he sits ready, the whole room is shown: over a bar that covers so many pixels at the foot of the screen. */
+  private surveyed: number | null = null;
+  /** How far back the camera stands now: it is walked back to show the whole room, and in again to follow him. */
+  private back = 0;
   /** The water wheels of the room being played, and how far open each sluice is drawn. */
   private mills: Array<{ def: WheelDef; wheel: pc.Entity; lever: pc.Entity; gate: pc.Entity; gateY: number; stream: pc.Entity; reach: number; fall: pc.Entity; k: number; drip: number; wedge: Wedge | null }> = [];
   /** The revolving doors of the room being played: the leaves, and each shutter with how far open it is drawn. */
@@ -2352,6 +2356,15 @@ export class Stage {
     if (lowest === null) this.held = null;
   }
 
+  /**
+   * While he sits ready there is time to look, and what there is to look at is the whole room:
+   * so the camera stands far enough back for all of it to be seen above whatever covers the
+   * bottom `cover` pixels of the screen. `null` once he is let go: back in, and after him.
+   */
+  survey(cover: number | null): void {
+    this.surveyed = cover;
+  }
+
   /** How many pixels at the top of the screen the HUD's bar covers: nothing that matters is to be shown under it. */
   cover(top: number): void {
     if (Math.abs(top - this.coverTop) > 0.5) this.snap = this.snap || this.coverTop === 0;
@@ -3136,14 +3149,23 @@ export class Stage {
     const under = Math.min(0.3, this.coverTop / tall);
     const roomTop = level.top + 0.55;
     const roomBottom = level.bottom + 0.2;
-    const distance = Math.max(SHOW_W / 2 / (half * aspect), aspect > 0.8 ? (roomTop - roomBottom) / (1 - under) / 2 / half : 0);
+    const close = Math.max(SHOW_W / 2 / (half * aspect), aspect > 0.8 ? (roomTop - roomBottom) / (1 - under) / 2 / half : 0);
+    // Sitting ready, all of the room is shown over the bar that waits for him: on a phone that
+    // is further back than he is followed from, and the camera walks there and back.
+    const below = this.surveyed === null || this.held !== null || this.holdAsk ? null : Math.min(0.34, this.surveyed / tall);
+    const far = below === null ? close : Math.max(close, (roomTop - roomBottom) / (1 - under - below) / 2 / half);
+    this.back = this.snap || this.back === 0 ? far : this.back + (far - this.back) * Math.min(1, dt * 3.5);
+    const distance = this.back;
     const seen = 2 * distance * half;
     const hidden = under * seen;
     const highest = roomTop + hidden - seen / 2;
     const lowest = roomBottom + seen / 2;
     // Where it does not all fit, he is kept two fifths of the way down what can be seen: there is more to see below him than above.
-    const beside = game.egg.y - seen / 2 + hidden + 0.4 * (seen - hidden);
+    // And while he falls the camera goes a little ahead of him: it is what he is falling towards that has to be seen.
+    const ahead = game.phase === "ready" ? 0 : Math.min(2.5, Math.max(0, -game.egg.vy) / 6);
+    const beside = game.egg.y - ahead - seen / 2 + hidden + 0.4 * (seen - hidden);
     let want = lowest >= highest ? (lowest + highest) / 2 : Math.min(highest, Math.max(lowest, beside));
+    if (below !== null && far > close) want = roomBottom + 2 * far * half * (0.5 - below);
     if (this.holdAsk) {
       // What is left of the screen above the card has to show `lowest` at its foot and, if it
       // can as well, `highest` at its head: where the two will not both fit, the head wins.

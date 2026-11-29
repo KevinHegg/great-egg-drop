@@ -584,6 +584,23 @@ them in passing; they are kept as they were on purpose.
   three Windy rooms first: "Do all four." Its parts are `LevelDef.darts` and
   `LevelDef.balloons`, off everywhere else; the rules are in `shoot()` and listed in the
   README. `TOWER_DOORS` is the order of the doors on the front card, newest first.
+- **A tower's clock** (`Tower.pace`) is how fast its seconds are shown, and nothing in the
+  sim knows of it: `main.ts` multiplies the frame's time by it. The Windy Tower's is 1.25,
+  after the user played it: "low gravity is still at play, which is fine except that maybe
+  the movement of the egg is too slow ... let's speed it up a little bit." Do not change
+  `LOW` to make a tower feel quicker: every room's answer is tuned to it. A faster clock
+  shortens every window by the same share (the Toast Rack's first, 1.0 s, is 0.8 s played).
+- **The camera while he sits ready** shows the whole room above the bar (`Stage.survey`,
+  fed every frame from `readyCover()` in `main.ts`), and walks in again when he is let go. A
+  room on a phone is taller than the screen, so anything that has to be understood before the
+  first throw must be seen then; do not go back to showing only the top of it. A held camera
+  (the result card, an arrival) comes before the survey.
+- **The front card** is the way in to one house: its name, one line of how it is played, the
+  buttons. The rest of how it is played is `src/guide.ts` (How to play), and the other houses
+  are under Towers, folded. Do not put paragraphs or more doors back on it: the user called it
+  "cluttered and muddled", "a little bit of cognitive overload". A new rule that the player
+  has to be told belongs on a guide card. A phone on its side shows the guide and stops the
+  game (`FLAT` in `main.ts`).
 - Things learnt making the dart rooms, which hold for any more of them:
   - A dart is stopped by **any** solid in its line: a gold pan's plate, a kerb, the end of a
     slab. Keep pans off every line. With him on its nose the dart is 0.3 wide once it has
