@@ -50,6 +50,8 @@ const BALLOON_BOUNCE = 0.35;
 const DART_CLEAR = 0.9;
 /** A dart takes him from where he sits or wallows: one that meets him falling faster than this goes by. */
 export const DART_CATCH = 4;
+/** How fast a loose bale goes off when a dart with nobody on it hits it: as fast as the dart was going. */
+export const DART_KNOCK = 13;
 /** How long he can hang in a wind tower's wind without going up or down before he counts as stuck in it, seconds. */
 const HOVER_PINNED = 1.5;
 /** Seconds in a cage before the hook has him out of it. There is no way out of a cage. */
@@ -744,6 +746,12 @@ export interface LevelDef {
   /** Toys, in the towers that have them: no kitchen room has either. */
   darts?: DartDef[];
   balloons?: BalloonDef[];
+  /**
+   * Bales that are lying in the room when he comes to it: loose, like any he is thrown, and
+   * not the cart's to take back. One of these is bound tight and does not burst, however hard
+   * he comes down on it: a room that is built on it being there cannot have it gone by a fluke.
+   */
+  laid?: Array<{ x: number; y: number; turn?: number }>;
   crates: CrateDef[];
   treacles: TreacleDef[];
   kegs: KegDef[];
@@ -955,6 +963,7 @@ export function lowered(level: LevelDef, by: number): LevelDef {
     skies: level.skies,
     ...(level.darts ? { darts: level.darts.map((gun) => ({ ...gun, y: gun.y - by, pan: { ...gun.pan, y: gun.pan.y - by } })) } : {}),
     ...(level.balloons ? { balloons: level.balloons.map((each) => ({ ...each, y: each.y - by })) } : {}),
+    ...(level.laid ? { laid: level.laid.map((each) => ({ ...each, y: each.y - by })) } : {}),
     cats: level.cats.map((cat) => ({ ...cat, y: cat.y - by, y0: cat.y0 - by, y1: cat.y1 - by })),
     switches: level.switches.map((each) => ({ ...each, y: each.y - by })),
     fans: level.fans.map((fan) => ({ ...fan, y: fan.y - by, ...(fan.pan ? { pan: { ...fan.pan, y: fan.pan.y - by } } : {}) })),
@@ -2884,6 +2893,7 @@ export type GameEvent =
   | { type: "ride"; x: number; y: number }
   | { type: "thunk"; let: boolean; x: number; y: number }
   | { type: "balloon"; bale: boolean; x: number; y: number }
+  | { type: "clout"; id: number; x: number; y: number }
   | { type: "crate"; bales: number; by: "ball" | "egg"; x: number; y: number }
   | { type: "tip"; pours: "lime" | "gold"; x: number; y: number }
   | { type: "mend"; cracks: number; x: number; y: number }
@@ -3153,6 +3163,8 @@ export class Game {
   private readonly live: Bale[] = [];
   private readonly coming: Incoming[] = [];
   private nextId = 1;
+  /** The bales that were lying in the room when he came to it. */
+  private readonly lying = new Set<number>();
   private last = { x: 0, y: 0 };
   private softUntil = -1;
   private strawUntil = -1;
@@ -3583,6 +3595,13 @@ export class Game {
     // The sky is falling before he is let go, and what falls has to find the shelves: one step,
     // in which nothing moves, tells the world where everything is.
     if (level.skies.length > 0) this.world.step();
+    // Last, when everything a bale can come down on is there: the bales that are lying in the room already.
+    for (const def of level.laid ?? []) {
+      const id = this.nextId;
+      this.nextId += 1;
+      this.lying.add(id);
+      this.land({ id, x: def.x, y: def.y, turn: def.turn ?? 0, at: 0 }, true);
+    }
   }
 
   dispose(): void {
@@ -3616,7 +3635,7 @@ export class Game {
    */
   get salvage(): number {
     const used = new Set<Bale | null>([...this.blowers.map((fan) => fan.load), ...this.racks.map((rack) => rack.bale), ...this.tippers.map((pail) => pail.load)]);
-    return this.live.filter((bale) => bale.lit < 0 && !used.has(bale)).length;
+    return this.live.filter((bale) => bale.lit < 0 && !used.has(bale) && !this.lying.has(bale.id)).length;
   }
 
   /** What he takes down to the next room. */
@@ -4899,6 +4918,13 @@ export class Game {
         const struck = this.world.intersectionWithShape({ x, y, z: 0 }, quat(0), new RAPIER.Ball(wide), undefined, undefined, undefined, undefined, solid);
         if (struck || x < level.left + wide || x > level.right - wide || y > level.top - wide || y < level.bottom) {
           stopped = true;
+          // A dart with nobody on it knocks a loose bale flying, the way it was going. With him on it, it only stops there.
+          const hit = struck && !pin.riding ? this.live.find((each) => each.collider.handle === struck.handle) : undefined;
+          if (hit && hit.body.isDynamic() && !hit.held) {
+            hit.body.setLinvel({ x: pin.u.x * DART_KNOCK, y: pin.u.y * DART_KNOCK, z: 0 }, true);
+            hit.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+            this.events.push({ type: "clout", id: hit.id, x, y });
+          }
           break;
         }
         pin.x = x;
@@ -5487,7 +5513,7 @@ export class Game {
 
     if (this.time <= this.softUntil) {
       this.events.push({ type: "soft", jolt, x: p.x, y: p.y });
-      for (const bale of jolt >= BURST ? touch.bales.filter((each) => !each.tank && !each.held) : []) {
+      for (const bale of jolt >= BURST ? touch.bales.filter((each) => !each.tank && !each.held && !this.lying.has(each.id)) : []) {
         const at = bale.body.translation();
         this.events.push({ type: "burst", id: bale.id, x: at.x, y: at.y });
         this.scrap(bale);

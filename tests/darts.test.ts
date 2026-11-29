@@ -28,10 +28,11 @@ const ANSWERS: Record<string, Array<[number, number, number]>> = {
   ],
   // The top gun, once, as he comes to the end of the straw.
   "toy-after": [[4.5, 3.2, 25.7]],
-  // The gun through the balloon, and then the gun that points at the roost.
+  // The gun through the balloon; the left-hand gun, to knock the bale out from under him; and the right-hand one, home.
   "toy-chair": [
-    [2.5, 3.2, 26.4],
-    [5.8, 3.2, 19.7],
+    [2.5, -3.2, 26.6],
+    [5.5, -3.2, 19.1],
+    [8, 3.2, 25.1],
   ],
   // The bracket, the top gun, and the gun beside the cup.
   "toy-party": [
@@ -90,13 +91,43 @@ test("in One Thing After Another one bale fires both guns", () => {
   assert.equal(soon.phase, "fried", "fired before he is at the end of the straw, the second dart goes without him");
 });
 
-test("in the High Chair the hook waits while he is on the balloon, and one of the two lower guns is the wrong one", () => {
+test("in the High Chair the hook waits while he is on the balloon, and he lands on the bale that lies across the cup", () => {
   const { level, down } = room("toy-chair");
+  assert.equal(level.laid?.length, 1, "one bale is lying in the room already");
   const alone = play(level, [], true);
   assert.equal(alone.phase, "caught");
   assert.ok(alone.time > 8, `the hook took ${alone.time.toFixed(1)} s`);
-  const wrong = play(level, [{ at: 2.5, x: 3.2, y: 26.4 - down, what: "bale" }, { at: 5.8, x: -3.2, y: 19.7 - down, what: "bale" }], true);
-  assert.equal(wrong.phase, "fried");
+  // Popped and left on the bale, he is out of both guns' reach and the hook has him there: with the bale not burst.
+  const sat = play(level, [{ at: 2.5, x: -3.2, y: 26.6 - down, what: "bale" }], true);
+  assert.equal(sat.phase, "caught");
+  assert.equal(sat.cracks, 0);
+  assert.equal(count(sat.did, "burst"), 0, "the bale under him is not burst");
+  // Nor is it if the balloon is popped before he has got to it, and he comes down the whole chimney on to the bale.
+  const fast = play(level, [{ at: 0.1, x: -3.2, y: 26.6 - down, what: "bale" }, { at: 4, x: 3.2, y: 25.1 - down, what: "bale" }], true);
+  assert.equal(count(fast.did, "burst"), 0);
+  assert.notEqual(fast.phase, "home", "so there is no way round the bale");
+});
+
+test("in the High Chair a dart with nobody on it knocks the bale away, and which gun does it is the room", () => {
+  const { level, down } = room("toy-chair");
+  const top: Tap = { at: 2.5, x: -3.2, y: 26.6 - down, what: "bale" };
+  const left = (at: number): Tap => ({ at, x: -3.2, y: 19.1 - down, what: "bale" });
+  const right = (at: number): Tap => ({ at, x: 3.2, y: 25.1 - down, what: "bale" });
+  // From the right the bale goes into the roost, and all the right-hand gun can do after that is put him down on top of it.
+  const lid = play(level, [top, right(5.5), right(8)], true);
+  assert.equal(count(lid.did, "clout"), 1);
+  assert.equal(lid.phase, "caught");
+  // From the left it goes the other way; and then the left-hand gun again is the pan.
+  const pan = play(level, [top, left(5.5), left(8)], true);
+  assert.equal(pan.phase, "fried");
+  // Knocked away before he has come down on it, there is nothing between him and the stone: home, but not whole.
+  const early = play(level, [left(1), { ...top, at: 3 }, right(7)], true);
+  assert.equal(early.phase, "home");
+  assert.equal(early.cracks, 1);
+  // And a dart with him on it does not knock a bale anywhere: it stops at it, as it always did.
+  const stop = room("toy-pop");
+  const stopped = play(stop.level, taps("toy-pop", stop.down), true);
+  assert.equal(count(stopped.did, "clout"), 0);
 });
 
 for (const [index, level] of tower.levels.entries()) {

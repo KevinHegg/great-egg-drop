@@ -386,6 +386,12 @@ Its part is the **dart gun** (`LevelDef.darts`), and what it pops, the **balloon
 - A dart that passes within reach of him picks him up and carries him on its nose: but only
   from where he sits or wallows. One that meets him falling (faster than `DART_CATCH`, 4 m/s)
   goes by. It lets him go where it stops, with no speed, and he falls from there.
+- A dart with nobody on it **knocks a loose bale flying**, the way the dart was going and as
+  fast (`DART_KNOCK`), and stops there. A dart with him on it only stops at the bale, as it
+  always did: that is what a bale on a bracket is for.
+- A room can have a bale **lying in it** already (`LevelDef.laid`). It is loose like any
+  other, it is not the cart's to take back in a run, and it does not burst however hard he
+  lands on it.
 - A balloon is soft, and he can sit on one. While he does, or while he is in front of a gun,
   the hook is as slow as it is on a see-saw's seat (8 s); when the balloon under him is
   popped its count starts afresh.
@@ -398,7 +404,7 @@ The rooms, and what each asks for:
 | The Balloon Seller | One dart, fired before he is off the shelf, drops two bridges; fired again, the same gun takes him to the roost | 2 |
 | Pass the Parcel | A bale stops the first dart over a cup; a second gun takes him out of the cup to the roost | 3 |
 | One Thing After Another | One bale: the top gun's dart drops a stop on the bracket and a bale on the lower gun's pan, timed for the last of the straw | 1 |
-| The High Chair | He sits on a balloon stuck in a chimney: pop it from under him, then the right one of two guns | 2 |
+| The High Chair | Pop the balloon he sits on, and he lands on a bale lying across a stone cup, above the line of the two guns that face each other across it. Shoot the bale out from under him from the left (from the right it goes into the roost, and he can only be put down on top of it), then the right-hand gun takes him home | 3 |
 | The Birthday Party | Bracket by hand, the top gun timed, and the gun beside the cup | 3 |
 
 These six stand on the long way, not on the referee: their answers are in
@@ -409,7 +415,18 @@ fewer bales than the answer. Three cheap ways it did find were built out: a dart
 him in mid-air (the reason for `DART_CATCH`), the lower gun of One Thing After Another fired
 by hand (its ride popped the stop's balloon for itself: that balloon is now on a long
 string, clear of it), and a bare bracket that rolled him into the cup (it now falls to the
-wall). Nobody has played them yet.
+wall).
+
+The High Chair was rebuilt after the user played it: "too easy. You fire the top pop gun and
+then you fire the lower right pop gun and you're done", and what to do about it: "raise the
+column that holds the hay bale ... so that you have to shoot that bale off after the egg
+lands and if you shoot it from the right pop gun, it blocks the way for the egg to go to the
+hen's nest; if you shoot it the other way ... it goes into the frying pan". That is the room
+now, and it is where the knocked bale and the bale lying in the room come from. Shot away
+before he has landed on it, the bale is no cushion and the cup is a crack: he can still be
+got home, with two stars. The windows are 3.5 s for the knock and 4 s for the last gun, and
+`cheap.ts` finds no way with one bale or two. The bale shot from the left comes down by the
+pan and lies on the floor; it does not burn. Nobody has played the rebuilt room yet.
 
 ## Sharing
 

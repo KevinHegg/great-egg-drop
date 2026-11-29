@@ -684,6 +684,10 @@ function narrate(event: GameEvent, current: Game): void {
     case "balloon":
       sound.pop();
       break;
+    case "clout":
+      sound.bale();
+      sound.whoosh();
+      break;
     case "shot":
       sound.cannon();
       sound.boom(true);

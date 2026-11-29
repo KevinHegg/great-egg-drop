@@ -602,6 +602,18 @@ them in passing; they are kept as they were on purpose.
   has to be told belongs on a guide card. A phone on its side shows the guide and stops the
   game (`FLAT` in `main.ts`).
 - Things learnt making the dart rooms, which hold for any more of them:
+  - An **empty** dart knocks a loose bale flying (`DART_KNOCK`); a dart with him on it stops
+    at one. Do not make the second kind knock too: four rooms stand on a bale stopping his
+    ride. A knock must be level or downward if he is sitting on the bale: upward throws him.
+  - A bale he falls on from more than 2.5 m bursts (`BURST`), so a bale lying over a roost as
+    a lid stops nothing if he comes down on it from a height. The High Chair's roost is 1.6 m
+    under the line for that reason, and its nest box stops short of the top of a bale lying
+    in it (`nest.y1`), which is how the bale "blocks the way".
+  - He does not stay on a bare bale: he lands on his blunt end and rolls off. The High
+    Chair's chimney comes down to just over the bale and holds him there.
+  - A bale lying in a room (`LevelDef.laid`) does not burst: without that, the balloon
+    popped in the first fifth of a second sent him down the whole chimney, burst the bale
+    and put him in the cup with a throw saved.
   - A dart is stopped by **any** solid in its line: a gold pan's plate, a kerb, the end of a
     slab. Keep pans off every line. With him on its nose the dart is 0.3 wide once it has
     carried him 0.9 m (`DART_CLEAR`), so the far rim of a cup he is shot out of is the low one.

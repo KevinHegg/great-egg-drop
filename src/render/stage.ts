@@ -3253,6 +3253,12 @@ export class Stage {
       case "bale":
         this.burst(event.x, event.y, m.hayDark, 4, 0.22, 1.4);
         break;
+      case "clout":
+        // A dart has knocked a bale flying: straw off it, where it was hit.
+        this.burst(event.x, event.y, m.hay, 12, 0.45, 3.5);
+        this.burst(event.x, event.y, m.hayDark, 6, 0.28, 2.2);
+        this.shake = Math.max(this.shake, 0.25);
+        break;
       case "burst":
         this.burst(event.x, event.y, m.hay, 14, 0.5, 4);
         this.burst(event.x, event.y, m.hayDark, 8, 0.3, 2.4);
