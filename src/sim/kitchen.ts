@@ -702,6 +702,19 @@ export interface LevelDef {
   bales: number;
   /** How many of them must be left over for the third star. */
   spare: number;
+  /**
+   * The law of the tower this room is in, where it is not the kitchen's: how hard things fall,
+   * as a share of how hard they fall in the kitchen. Everything in the room falls by it: him,
+   * the bales, a cannon ball. What a machine does by its own strength (a see-saw's throw, a
+   * glove's punch) is as strong as ever, and so goes a great deal further.
+   */
+  gravity?: number;
+  /**
+   * What is said about the room, where the room says it for itself: the line it opens with,
+   * what the map calls it and which sign it has there, and what the card says when he is fried,
+   * broken or hooked in it. The kitchen's rooms have theirs written into the game.
+   */
+  words?: { opening: string; map: string; sign: string; fried: string; broken: string; caught: string };
 }
 
 /** A slab whose top face runs from one point to another. */
@@ -724,7 +737,7 @@ export function box(x0: number, y0: number, x1: number, y1: number, look: Look, 
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), turn: 0, soft, look };
 }
 
-const FLOOR = 14.2;
+export const FLOOR = 14.2;
 /** The step down into the see-saw's seat. The seat's lip swings up just clear of it. */
 const SEAT_WALL = 2.12;
 /** The floor with the hole in it: its height at the left wall, and how fast it falls to the right. */
@@ -825,7 +838,7 @@ export const LARDER: LevelDef = {
 };
 
 /** The same room, further down the house. */
-function lowered(level: LevelDef, by: number): LevelDef {
+export function lowered(level: LevelDef, by: number): LevelDef {
   return {
     ...level,
     top: level.top - by,
@@ -2083,7 +2096,7 @@ export const PANTRY: LevelDef = lowered(PANTRY_HERE, STOREY * 9);
  * `slope` how it rises to the right; he comes to it from the high side. The shelf itself
  * stops at `high` on that side, and starts again at `low` on the other.
  */
-function breach(at: (x: number) => number, slope: number, x: number, w = 1.1, hang = 1.1): { blocks: Block[]; pit: PitDef; socket: SocketDef; high: number; low: number } {
+export function breach(at: (x: number) => number, slope: number, x: number, w = 1.1, hang = 1.1): { blocks: Block[]; pit: PitDef; socket: SocketDef; high: number; low: number } {
   const turn = Math.atan(slope);
   const well = BALE_W * Math.cos(turn) + 0.12;
   const deep = BALE_H / Math.cos(turn);
@@ -3073,6 +3086,9 @@ export class Game {
   private knockUntil = -1;
   private warned = false;
   private homeAt = -1;
+  /** How hard things fall here; and how much longer everything takes for it, the hook's patience included. */
+  private readonly g: number;
+  private readonly slow: number;
 
   constructor(level: LevelDef = LARDER, carry: Carry | null = null) {
     this.level = level;
@@ -3082,7 +3098,9 @@ export class Game {
       this.cracks = Math.min(SHELL, Math.max(0, carry.cracks));
       this.gilt = carry.gilt;
     }
-    this.world = new RAPIER.World({ x: 0, y: -G, z: 0 });
+    this.g = G * (level.gravity ?? 1);
+    this.slow = 1 / Math.sqrt(level.gravity ?? 1);
+    this.world = new RAPIER.World({ x: 0, y: -this.g, z: 0 });
     this.world.timestep = STEP;
 
     const ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -3752,8 +3770,8 @@ export class Game {
   get hook(): number {
     if (this.phase === "caught") return 1;
     if (this.phase !== "run") return 0;
-    const patience = this.waiting ? SEAT_IDLE : IDLE;
-    const warn = this.waiting ? SEAT_WARN : IDLE_WARN;
+    const patience = (this.waiting ? SEAT_IDLE : IDLE) * this.slow;
+    const warn = (this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow;
     return Math.max(0, Math.min(1, Math.max((this.idle - warn) / (patience - warn), this.snared / CAGE)));
   }
 
@@ -4759,7 +4777,7 @@ export class Game {
     const round = new RAPIER.Ball(BALL_R * 0.8);
     for (let index = this.shots.length - 1; index >= 0; index -= 1) {
       const shot = this.shots[index]!;
-      shot.vy -= G * STEP;
+      shot.vy -= this.g * STEP;
       shot.x += shot.vx * STEP;
       shot.y += shot.vy * STEP;
       // A crate is matchwood, and what was in it is the player's.
@@ -5240,7 +5258,7 @@ export class Game {
     const v = this.eggBody.linvel();
     const p = this.eggBody.translation();
     // Gravity's own share of the change is not a knock.
-    const jolt = Math.hypot(v.x - this.last.x, v.y - this.last.y + G * STEP);
+    const jolt = Math.hypot(v.x - this.last.x, v.y - this.last.y + this.g * STEP);
     const touch = this.touching();
     if (touch.soft) this.softUntil = Math.max(this.softUntil, this.time + SOFT_GRACE);
     // A padded seat holds him: he does not rock about in it.
@@ -5361,11 +5379,11 @@ export class Game {
     if (!still) this.anchor = { x: p.x, y: p.y };
     this.idle = still ? this.idle + STEP : 0;
     if (!still) this.warned = false;
-    if (this.idle >= (this.waiting ? SEAT_WARN : IDLE_WARN) && !this.warned) {
+    if (this.idle >= (this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow && !this.warned) {
       this.warned = true;
       this.events.push({ type: "warn" });
     }
-    if (this.idle >= (this.waiting ? SEAT_IDLE : IDLE)) {
+    if (this.idle >= (this.waiting ? SEAT_IDLE : IDLE) * this.slow) {
       this.phase = "caught";
       this.events.push({ type: "caught" });
     }

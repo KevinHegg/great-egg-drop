@@ -1,12 +1,20 @@
 import "./style.css";
 import { Sound } from "./audio";
 import { Stage } from "./render/stage";
-import { BOIL, Game, IDLE, KEG_SHAKE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
+import { BOIL, Game, IDLE, KEG_SHAKE, LEVELS as KITCHEN, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
+import { TOWERS } from "./sim/towers";
 import { share } from "./share";
 import { beatFrom } from "./share-link";
 
-const STORAGE_KEY = "eggscape:kitchen:v2";
+/**
+ * `?tower=rocket` is another house: its own rooms, its own law, and its own stars, kept apart
+ * from the kitchen's. The kitchen is the house with no name on the address, and nothing here
+ * changes it.
+ */
+const tower = TOWERS[new URLSearchParams(location.search).get("tower") ?? ""] ?? null;
+const LEVELS = tower ? tower.levels : KITCHEN;
+const STORAGE_KEY = tower ? `eggscape:tower:${tower.key}:v1` : "eggscape:kitchen:v2";
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 interface Saved {
@@ -61,7 +69,7 @@ function load(): Saved {
         : null;
     // Open to whoever has finished the house, and left open for whoever was already running it
     // before it was kept behind the house.
-    const runOpen = Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null;
+    const runOpen = !tower && (Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null);
     return { stars, reached, muted: Boolean(raw.muted), score, eggRun, runOpen, dare: dared(raw.dare) };
   } catch {
     return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null, runOpen: false, dare: null };
@@ -84,7 +92,7 @@ const auto = new URLSearchParams(location.search).has("auto");
  * the run it is answered with can say whether it did; and taken off the address, so that the
  * page opened again later is the game and not the challenge.
  */
-const arrived = dared(beatFrom(location.pathname) ?? new URLSearchParams(location.search).get("beat"));
+const arrived = tower ? null : dared(beatFrom(location.pathname) ?? new URLSearchParams(location.search).get("beat"));
 if (arrived !== null) {
   saved.dare = arrived;
   save();
@@ -94,7 +102,7 @@ if (arrived !== null) {
   history.replaceState(null, "", `${beatFrom(location.pathname) === null ? location.pathname : import.meta.env.BASE_URL}${query ? `?${query}` : ""}`);
 }
 /** `?run` starts the Great Egg Run straight away, and opens it for good: the way in for testing. */
-const single = new URLSearchParams(location.search).has("run");
+const single = !tower && new URLSearchParams(location.search).has("run");
 if (single && !saved.runOpen) {
   saved.runOpen = true;
   save();
@@ -437,7 +445,9 @@ function begin(): void {
   }
   game.start();
   show("run");
-  const opening = OPENING[game.level.key];
+  // A room of a tower brings its own words with it.
+  const said = game.level.words;
+  const opening = OPENING[game.level.key] ?? (said ? ([`opening:${game.level.key}`, said.opening] as const) : undefined);
   if (opening) hint(opening[0], opening[1]);
 }
 
@@ -480,6 +490,23 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
+  const door = $("tower-door");
+  if (tower) {
+    // Another house: its own name over the door, no Great Egg Run, and the way back to the kitchen.
+    $("title-eyebrow").textContent = `A test · ${LEVELS.length} rooms · ${tower.law.toLowerCase()}`;
+    $("title-name").textContent = tower.name;
+    $("title-story").textContent = "The same Egg King, and the same straw. A different house.";
+    $("title-how").textContent = `${tower.law} here: him, the straw, everything. A fall takes seconds, a throw goes three times as high, and a fan is stronger than a fall. Tap, and a bale lands there a moment later.`;
+    $("title-roost").hidden = true;
+    $("go").textContent = "Into the tower";
+    for (const id of ["one", "one-how", "one-shut", "older"]) $(id).hidden = true;
+    door.textContent = "Back to the Queen's kitchen";
+    const resume = $("resume");
+    resume.hidden = saved.reached === 0;
+    resume.textContent = `Continue · ${LEVELS[saved.reached]!.name}`;
+    return;
+  }
+  door.textContent = "A test: the Slow Tower";
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
   one.disabled = !saved.runOpen;
@@ -1055,6 +1082,16 @@ function coach(current: Game): void {
 function verdict(current: Game): { eyebrow: string; title: string; line: string } {
   const last = room === LEVELS.length - 1;
   const spare = current.level.spare;
+  // A room of a tower says for itself what went wrong in it.
+  const words = current.level.words;
+  if (words && current.phase !== "home") {
+    if (current.phase === "fried") return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: words.fried };
+    if (current.phase === "caught") return { eyebrow: "The Queen's hook", title: "Hooked", line: words.caught };
+    return { eyebrow: "A great fall", title: "Humpty Dumpty", line: words.broken };
+  }
+  if (tower && last && current.phase === "home" && current.stars === 3) {
+    return { eyebrow: "Home", title: "Not a mark on him", line: `Down the whole of ${tower.name.replace(/^The /, "the ")}, and not a mark on him. The Empress Hen has counted him twice.` };
+  }
   switch (current.phase) {
     case "home":
       if (!last) {
@@ -1515,7 +1552,7 @@ function showResult(current: Game): void {
     saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
     if (!last) saved.reached = Math.max(saved.reached, room + 1);
     // Home through the whole house: that is what opens the Great Egg Run.
-    if (last && !saved.runOpen) {
+    if (last && !saved.runOpen && !tower) {
       saved.runOpen = true;
       opened = true;
       drawTitle();
@@ -1626,6 +1663,13 @@ host.addEventListener("pointercancel", () => {
  * Each is drawn on a square of 32, in the inks the cards are printed in.
  */
 const SIGN: Record<string, string> = {
+  // Three for the rooms of a tower, which have none of the kitchen's furniture to be known by.
+  fall:
+    '<path d="M10 3v7M16 2v6M22 3v7" stroke="#8d8a84" stroke-width="1.600" stroke-linecap="round"/><ellipse cx="16" cy="15" rx="4.200" ry="5.400" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/><rect x="6" y="24" width="20" height="5.500" rx="1" fill="#e9ac22" stroke="#7a4e22" stroke-width="1.300"/><path d="M12.500 24v5.500M19.500 24v5.500" stroke="#7a4e22" stroke-width="1.100"/>',
+  wind:
+    '<circle cx="24" cy="16" r="6.500" fill="#33333a" stroke="#1d1512" stroke-width="1.300"/><path d="M24 16 20 11.500M24 16l5 2.500M24 16l-1.500 5.500" stroke="#e9ac22" stroke-width="2" stroke-linecap="round"/><path d="M3 10h10M2 16h12M4 22h9" stroke="#24439a" stroke-width="1.800" stroke-linecap="round"/>',
+  nest:
+    '<ellipse cx="16" cy="14" rx="4.600" ry="5.800" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/><path d="M12.500 8.500 13.500 5l2.500 2.500L18.500 5l1 3.500Z" fill="#e9ac22" stroke="#7a4e22" stroke-width="0.900"/><path d="M4 19c2 9 22 9 24 0Z" fill="#e9ac22" stroke="#7a4e22" stroke-width="1.500" stroke-linejoin="round"/><path d="M8 22l5 3M14 21.500l5 4M21 21l3 3" stroke="#7a4e22" stroke-width="1.100" stroke-linecap="round"/>',
   // The cat.
   larder:
     '<path d="M7 12 8 4l5 5h6l5-5 1 8c2 8-3 15-9 15S5 20 7 12Z" fill="#26242b"/><ellipse cx="12" cy="16" rx="2.1" ry="2.7" fill="#e9ac22"/><ellipse cx="20" cy="16" rx="2.1" ry="2.7" fill="#e9ac22"/><path d="M12 13.9v4.2M20 13.9v4.2" stroke="#1d1512" stroke-width="1.1"/><path d="M14.8 20.4h2.4L16 22Z" fill="#cf3420"/>',
@@ -1687,7 +1731,7 @@ function drawMap(): void {
     row.disabled = index > reached;
     const sign = document.createElement("span");
     sign.className = "sign";
-    sign.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${SIGN[level.key] ?? ""}</svg>`;
+    sign.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${SIGN[level.words?.sign ?? level.key] ?? ""}</svg>`;
     const name = document.createElement("b");
     name.textContent = level.name;
     const sub = document.createElement("span");
@@ -1696,7 +1740,7 @@ function drawMap(): void {
     const tally = document.createElement("i");
     tally.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
     const what = document.createElement("em");
-    what.textContent = index > reached ? "Not reached yet" : (FEATURE[level.key] ?? "");
+    what.textContent = index > reached ? "Not reached yet" : (level.words?.map ?? FEATURE[level.key] ?? "");
     sub.append(tally, what);
     row.append(sign, name, sub);
     row.addEventListener("click", () => {
@@ -1717,7 +1761,8 @@ function openMap(): void {
   sound.unlock();
   drawMap();
   const live = run && saved.eggRun ? run : null;
-  $("map-eyebrow").textContent = live ? `The Great Egg Run · ${some(live.eggs, "egg")} · ${some(live.carry.bales, "bale")}` : "Fifteen rooms, one under another";
+  $("map-eyebrow").textContent = live ? `The Great Egg Run · ${some(live.eggs, "egg")} · ${some(live.carry.bales, "bale")}` : tower ? `${LEVELS.length} rooms · ${tower.law.toLowerCase()}` : "Fifteen rooms, one under another";
+  if (tower) $("map-name").textContent = tower.name;
   const quit = $("map-quit");
   quit.hidden = !live;
   quit.textContent = "Give up";
@@ -1760,6 +1805,10 @@ $("go").addEventListener("click", () => {
     fresh(0);
   }
   show("run");
+});
+$("tower-door").addEventListener("click", () => {
+  // One house to the other is a page of its own: each keeps its own stars.
+  location.assign(tower ? location.pathname : `${location.pathname}?tower=rocket`);
 });
 $("resume").addEventListener("click", () => {
   sound.unlock();

@@ -259,6 +259,34 @@ one thing more in them, and nothing else is new:
 Played without a fault the house costs fourteen bales more than its hampers give back, and
 four more buy all four pails.
 
+## Towers (a test)
+
+The kitchen's fifteen rooms are frozen. The question after them was the user's: "A player
+masters the current 15 rooms, does the great egg run a couple of times and they are done. We
+need more drops ... What about new towers with different themes but the same egg ... Can an
+agent play a part in this? Given a set of primitives and a theme?"
+
+The first answer is an experiment, at `?tower=rocket` (and a button on the front card): **the
+Slow Tower**, five rooms made only of the kitchen's parts and drawn in the kitchen's look,
+under one changed law. A tower is a list of rooms and a law (`src/sim/towers.ts`); the law here
+is `gravity: 0.35`, and everything in the room falls by it: him, the straw, the pots. A fall of
+three and a half metres is safe that was one and a quarter; a toaster throws him eleven
+metres; a fan is stronger than a fall. Its rooms: the Long Fall (straw where he drifts to, and
+the gap), the Crosswind (one fan to stop and one to wind), the Toast Rack (up, and over a
+wall), the Trifle (two jellies, and which to stop), and the Empress's Landing (all of it).
+A tower keeps its own stars (`eggscape:tower:<key>:v1`), has no Great Egg Run, and each of its
+rooms brings its own words (`LevelDef.words`).
+
+What makes rooms by an agent possible is **the referee** (`src/sim/referee.ts`): a player with
+no script. It is told nothing about a room but its parts. It works out every place a bale
+might matter (pans, sockets, jellies, see-saws, fan mouths, wherever he last came to grief),
+searches the orders and times of throwing them, and says whether the room can be got through,
+with how few bales, and how wide the moment for each throw is. A throw that works only at one
+instant is reported as a fluke, not an answer. It found the Larder's and the Mill's intended
+four throws and the Pantry's two with no script at all; it got through the Scullery only by a
+fluke, so a room it cannot pass is not proved impossible. Every room of the Slow Tower was
+passed by it before it was kept.
+
 ## Sharing
 
 What is shared is a link, and nothing else. A phone's messages show a link as one card: the
@@ -329,6 +357,9 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=stillroom 0.3:3.15,26.4 1.7:-1.35,26.9 3.3:-0.45,25.3 4.9:0.45,23.7 6:2,22.6
                                  #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
+npx tsx scripts/referee.ts larder mill        # the referee on kitchen rooms (minutes for the hard ones)
+npx tsx scripts/referee.ts tower=rocket       # ... on every room of a tower, or tower=rocket low-wind
+npx tsx scripts/trace.ts rocket low-wind 0.3:3,27 6:3.1,19.5   # one go at a tower room, event by event
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
                                  #   npx tsx scripts/rooms.ts run mill pantry   (the Great Egg Run's rooms)
 npm run build
@@ -343,6 +374,8 @@ src/sim/      rules and physics, headless (Rapier 3D held to one plane, fixed 60
                 kettle, the jellies and the pie, the toaster, the cannon, the treacle, the
                 holes, the hook and the one rule
   pilot.ts      a scripted player for each room, for tests and ?auto
+  towers.ts     other houses: a list of rooms and a law (the Slow Tower, under low gravity)
+  referee.ts    a player with no script: can this room be got through, and how tight is it
 src/render/   PlayCanvas view; reads the sim, never writes it
   stage.ts      the kitchen as a doll's house with its front off
 src/audio.ts  every sound, synthesised; presentation only

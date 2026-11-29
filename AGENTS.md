@@ -553,6 +553,30 @@ them in passing; they are kept as they were on purpose.
   floor and drops to the hatch in front of everything (`ARRIVE`), and only then can he be let
   go.
 
+## Towers and the referee
+
+- **The Queen's kitchen is frozen.** The user: "We have the queens kitchen. Consider that
+  frozen." Its fifteen rooms, their rules and their constants are not to be changed in passing.
+  New drops are new towers.
+- A tower (`src/sim/towers.ts`) is a list of rooms and a law. The law is data on the room
+  (`LevelDef.gravity`, a share of `G`; absent in every kitchen room), and everything falls by
+  it. The hook's patience stretches with it. A tower's rooms carry their own narration
+  (`LevelDef.words`: opening line, map line and picture, and what to say when he is fried,
+  broken or caught), so `main.ts` needs no table entry for them.
+- `?tower=<key>` plays a tower in place of the kitchen: its own saved stars
+  (`eggscape:tower:<key>:v1`), no Great Egg Run, its own front card. The Slow Tower
+  (`rocket`) is an experiment the user agreed to: five low-gravity rooms from the kitchen's
+  parts, in the kitchen's look, to find out whether rooms made this way are fun.
+- **No room is kept that the referee has not passed.** `src/sim/referee.ts` plays a room with
+  no script: `npx tsx scripts/referee.ts tower=rocket [key]`. It must find the room cannot be
+  got through by doing nothing, can be got through whole, and that every throw of its answer
+  has at least `ROOM` (0.75 s) to be made in. Its limits are real: it is a greedy search, and
+  it passed the Scullery only by a fluke, so it proves a room possible, never impossible.
+- `tests/towers.test.ts` holds each tower room's intended throws: left alone he is lost, the
+  throws get him home whole with straw to spare, and each throw is needed.
+- Rolling is sluggish under low gravity: slopes of 0.5, not the kitchen's 0.36, and rooms that
+  lean on falling, wind and throws, not on long floors.
+
 ## Non-negotiable rules
 
 - `src/sim` never imports PlayCanvas or touches the DOM. It must run headless in Node.
@@ -569,6 +593,8 @@ them in passing; they are kept as they were on purpose.
 - Tests: `npm test`; full acceptance: `npm run check`
 - Draw rooms in section with his path through them: `npx tsx scripts/rooms.ts all|run [key ...]`
   writes `rooms.html` (not kept in git)
+- Referee a room: `npx tsx scripts/referee.ts larder mill` or `tower=rocket [key ...]`; trace a
+  tower room: `npx tsx scripts/trace.ts rocket low-wind [every=0.5] [time:x,y ...]`
 - Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|breakfast|gunroom|stillroom|yard] [wait=seconds] [time:x,y ...]`
   (heights as if the room stood where the Larder does; `wait=` runs the yard's sky before he is let go)
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not
