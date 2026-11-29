@@ -186,6 +186,9 @@ let blank = false;
 let dry = false;
 let shook = false;
 let kegged = false;
+/** In the mill: the rocket went with him still on its shelf; and it went while the wheel was dry. */
+let rocketed = false;
+let parched = false;
 /** He is being shown coming down from the roost above, and cannot be let go until he has landed. */
 let arriving = false;
 
@@ -193,7 +196,7 @@ let arriving = false;
 const OPENING: Record<string, [string, string]> = {
   larder: ["catch", "Tap where he will come down. A bale takes a moment to get there"],
   scullery: ["bridge", "A bale in the gap in the shelf, before he gets to it"],
-  mill: ["sluice", "The wheel is dry. A bale on the gold pan by the tank lets the water in"],
+  mill: ["sluice", "The wheel is dry, and jammed. First the water: a bale on the gold pan by the tank"],
   buttery: ["door", "The left shutter is barred. A bale on the gold pan stops the door at the next shutter it comes to"],
   cistern: ["raft", "The cistern is dry. A bale in the bottom of it, before he drops in"],
   servery: ["hoist", "The lift is at the bottom. A bale on the gold pan hauls it up a landing, and its roof is his bridge"],
@@ -235,7 +238,7 @@ const YARD_TIMES = { across: 3.7, bed: 3.3, toGap: 1.37, toPegs: 1.07 };
 const FEATURE: Record<string, string> = {
   larder: "A see-saw and a cat",
   scullery: "A see-saw that will not wait",
-  mill: "A water wheel",
+  mill: "A water wheel and a rocket",
   buttery: "A revolving door",
   cistern: "A raft",
   servery: "A dumbwaiter",
@@ -407,6 +410,8 @@ function fresh(index = room, arrive: { x: number; y: number; turn: number } | nu
   dry = false;
   shook = false;
   kegged = false;
+  rocketed = false;
+  parched = false;
   accumulator = 0;
   $("toast").replaceChildren();
   drawHud(game);
@@ -561,6 +566,15 @@ function narrate(event: GameEvent, current: Game): void {
       if (event.near) kegged = true;
       toast(event.near ? "Too close!" : "Boom! The way down is open", event.near ? "bad" : "");
       break;
+    case "rocket": {
+      sound.straw();
+      sound.rocket();
+      const wet = current.wheels.some((wheel) => wheel.wet);
+      rocketed = event.rode;
+      parched = !wet;
+      toast(event.rode ? "Too soon! He was still on the shelf" : wet ? "Whoosh! The wheel is free" : "The wheel is free, and dry", event.rode || !wet ? "bad" : "");
+      break;
+    }
     case "lever":
       sound.click();
       sound.clockwork();
@@ -1021,8 +1035,15 @@ function coach(current: Game): void {
   }
   // In the mill, the time the wheel has him is the time to get ready for what comes after it.
   const wheel = current.wheels[0];
-  if (wheel && wheel.wet && Math.hypot(egg.x - wheel.x, egg.y - wheel.y) < wheel.def.r && egg.x > wheel.x - 0.6) {
-    hint("ahead", "While the wheel has him: a bale under the drop at the wall, and one in the hole");
+  if (wheel) {
+    const aboard = Math.hypot(egg.x - wheel.x, egg.y - wheel.y) < wheel.def.r;
+    // While his shelf has the wheel he can sit in it, and that is the time for the rocket: after the water.
+    if (wheel.jammed && aboard) {
+      if (wheel.wet && current.idle > 0.3) hint("rocket", "He is in the wheel. Now the rocket: a bale on the gold pan under it");
+      // Said only once he has sat there a while with nothing done: by then the room's first line is off the screen.
+      if (!wheel.open && current.idle > 2.2) hint("wedged", "His shelf has the wheel jammed, and it is dry. Water first, then the rocket");
+    }
+    if (!wheel.jammed && wheel.wet && aboard && egg.x > wheel.x - 0.6) hint("ahead", "While the wheel has him: a bale under the drop at the wall, and one in the hole");
   }
 }
 
@@ -1041,6 +1062,9 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
       if (current.cracks > 0) return { eyebrow: "Home", title: "Home, and cracked", line: flung && lastKnock > 0 ? "He met something harder than straw on the way. A gentler throw, or a bale where he hit." : "He is home, with a crack to show his mother." };
       return { eyebrow: "Home", title: "Home", line: `Whole, but it took all the straw in the room. Keep ${spare === 1 ? "one bale" : `${spare} bales`} back for the third star.` };
     case "broken":
+      if (rocketed) {
+        return { eyebrow: "A great fall", title: "Blast off", line: "He was still on his shelf when the rocket took it. Wait until he has rolled off the end of it and is sitting in the wheel: then the bale on the rocket's pan." };
+      }
       if (clawed) {
         return {
           eyebrow: "A great fall",
@@ -1161,12 +1185,28 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
         return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Out of the spout with the bathwater, and the spout runs to the pan. Stand a bale in its mouth before the water gets that high." };
       }
       if (friedHung && current.level.wheels.length > 0) {
-        return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "The wheel was dry, and it gave under him. A bale on the gold pan by the tank lets the water in: do it as he is let go, because the water takes a moment to come down." };
+        return {
+          eyebrow: "The Queen's breakfast",
+          title: "Sunny side up",
+          line: rocketed
+            ? "He was still on his shelf when the rocket took it, and he came down in the pan. Wait until he is sitting in the wheel: then the bale on the rocket's pan."
+            : parched
+              ? "The rocket took the shelf out of a dry wheel, and a dry wheel gives under him. Water first: a bale on the gold pan by the tank. Then the rocket."
+              : "The wheel was free before the water was on it, and it gave under him. The water takes a moment to come down: let it in first, and fire the rocket once the wheel is wet.",
+        };
       }
       return friedHung
         ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Through the gap and into the pan hung under it. Bridge the gap with a bale, and do it as soon as he is let go." }
         : { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Down the hole and into her pan. A bale dropped in the hole stops it: tap it before he gets there." };
     case "caught":
+      if (rocketed) {
+        return { eyebrow: "The Queen's hook", title: "Hooked", line: "He was still on his shelf when the rocket took it, and where it left him there was no way on. Wait until he is sitting in the wheel: then the bale on the rocket's pan." };
+      }
+      if (current.wheels.some((mill) => mill.jammed)) {
+        return current.wheels[0]!.wet
+          ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat in the wheel until the hook came. His shelf has it jammed: a bale on the gold pan under the rocket, on the left wall, and the rocket takes the shelf away." }
+          : { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat in the wheel until the hook came. His shelf has it jammed, and it is dry: a bale on the gold pan by the tank for the water, then one on the gold pan under the rocket." };
+      }
       if (current.kegs.some((keg) => !keg.gone)) {
         return current.kegs[0]!.lit >= 0
           ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down with the fuse still burning, and the hook was quicker. It burns for three seconds: light it as he is let go." }
@@ -1610,7 +1650,15 @@ function drawRoom(g: Element, level: LevelDef, index: number): void {
     mark(g, "line", { ...line, x1: saw.x - saw.side * saw.load, y1: saw.y, x2: saw.x + saw.side * saw.seat, y2: saw.y, stroke: "#4a2f14", "stroke-width": 2.4 });
     mark(g, "line", { ...line, x1: saw.x - saw.side * saw.load, y1: saw.y, x2: saw.x - saw.side * (saw.load - 0.9), y2: saw.y, stroke: "#e9ac22", "stroke-width": 3.4 });
   }
-  for (const wheel of level.wheels) mark(g, "ellipse", { ...line, cx: wheel.x, cy: wheel.y, rx: wheel.r, ry: wheel.r, stroke: "#24439a", "stroke-width": 2.4 });
+  for (const wheel of level.wheels) {
+    mark(g, "ellipse", { ...line, cx: wheel.x, cy: wheel.y, rx: wheel.r, ry: wheel.r, stroke: "#24439a", "stroke-width": 2.4 });
+    if (!wheel.jam) continue;
+    // The shelf that has it jammed, the rocket under that, and the rocket's pan.
+    const { plank, pan, rocket } = wheel.jam;
+    mark(g, "line", { ...line, x1: plank.x0, y1: plank.y0, x2: plank.x1, y2: plank.y1, stroke: MAP_INK.wood!, "stroke-width": 2.4 });
+    mark(g, "line", { ...line, x1: pan.x - pan.w / 2, y1: pan.y, x2: pan.x + pan.w / 2, y2: pan.y, stroke: "#e9ac22", "stroke-width": 3.4 });
+    mark(g, "ellipse", { cx: rocket.x, cy: rocket.y, rx: 0.5, ry: 0.22, fill: "#cf3420" });
+  }
   for (const door of level.doors) mark(g, "ellipse", { ...line, cx: door.x, cy: door.y, rx: door.r, ry: door.r, stroke: "#4a2f14", "stroke-width": 2.4 });
   for (const barrel of level.barrels) mark(g, "ellipse", { cx: barrel.x, cy: barrel.y, rx: barrel.r, ry: barrel.r, fill: "#7a4e22" });
   for (const pit of level.pits) mark(g, "rect", { x: pit.x - pit.w / 2, y: pit.pan - 0.5, width: pit.w, height: 0.9, fill: "#cf3420" });

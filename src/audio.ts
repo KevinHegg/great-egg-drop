@@ -346,6 +346,16 @@ export class Sound {
     this.tone("square", 1800, 2400, 0.03, 0.08);
   }
 
+  /** A rocket lit: the match, the rush of it going, and its bang a floor up. */
+  rocket(): void {
+    this.hiss("highpass", 5200, 3000, 0.12, 0.3);
+    this.hiss("bandpass", 500, 5200, 0.7, 0.9, 0.04);
+    this.tone("sawtooth", 140, 900, 0.6, 0.22, 0.04);
+    this.tone("sine", 240, 50, 0.3, 0.9, 0.95);
+    this.hiss("bandpass", 1400, 5200, 0.7, 0.6, 0.95);
+    this.tone("triangle", 1700, 800, 0.5, 0.16, 1);
+  }
+
   /** A match put out by water: the fizz, going down instead of up. */
   sizzle(): void {
     this.hiss("highpass", 4200, 900, 0.5, 0.2);

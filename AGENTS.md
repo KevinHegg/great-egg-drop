@@ -72,6 +72,28 @@ them in passing; they are kept as they were on purpose.
     crack otherwise, and nobody thinks of water as a knock.
   - The time the wheel has him is time for the player to get ready for what follows. A room
     can use a contraption's own slowness that way.
+  - Then the user wanted one more thing in it: "I wonder if we can have the starting plank
+    jammed into the wheel so it won't move when the water comes down. Maybe an acme coyote
+    style bottle rocket that lights when a bale heats up next to it on the grill and ignite
+    it? This may be to contrived." Of four ideas put to them they said "Build number 1!!":
+    the rocket, and no grill. `WheelDef.jam` is the shelf he comes in on (it is not in
+    `blocks` any more: the wheel owns it), a rocket lashed under it, and a gold pan for the
+    rocket's match. A bale on the pan and `unjam()` takes the shelf away at once and lets the
+    wheel turn. In the code the Mill's own constant is `WEDGE` and the view's is `Wedge`,
+    because `JAM` is the Stillroom's jam pan.
+    - What makes it a decision: the shelf is the one he walks in on. Fired while he is on it
+      he goes with it (`rocket.rode`, thrown at `ROCKET_TOSS`). Fired with no water on the
+      wheel, the freed wheel is a dry wheel, and that is the pan. So water first, then the
+      rocket once he is sitting in the wheel.
+    - While the shelf has the wheel he can sit in it, so it counts as waiting: the hook
+      comes at `SEAT_IDLE`, and firing the rocket starts the hook's count again. Measured:
+      he is in the wheel at about 2.6 s; the rocket gets him home whole fired from about 2 s
+      to 9 s; the water can go in at any time before the rocket, and a moment (`RACE`) before
+      it is better.
+    - Five bales, four needed. In the Great Egg Run it costs no more straw than it did: the
+      rocket's bale is gone with the match, but the three others are forked back on the cart.
+    - Not done, and offered to the user as something for later: the shelf coming down again
+      across the hole in the floor.
 - When he is caught, it is by the Queen's hook: a wooden claw on a rope that comes down from
   the top of the house, closes on him and hauls him out through the top. The user, of the
   cook that used to walk on: "it takes too long for the cook to come along and the visuals

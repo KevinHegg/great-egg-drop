@@ -1,4 +1,4 @@
-import { BALE_FLIGHT, KEG_SHAKE, BREAKFAST, BUTTERY, CISTERN, GRANARY, GUNROOM, LARDER, PANTRY, PASTRY, SCULLERY, STILLROOM, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
+import { BALE_FLIGHT, KEG_SHAKE, MILLROOM, BREAKFAST, BUTTERY, CISTERN, GRANARY, GUNROOM, LARDER, PANTRY, PASTRY, SCULLERY, STILLROOM, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
 
 /** What a player does on a screen, as a list of things to wait for and where to put the bale. */
 export interface Move {
@@ -62,16 +62,22 @@ export function sculleryPlan(options: { bridge?: number | false; cushion?: boole
 }
 
 /**
- * The third screen played properly: a bale on the sluice pan at once; then, while the wheel
- * has him, one under the long drop at the right wall and one in the hole in the bottom floor.
+ * The third screen played properly: a bale on the sluice pan at once; one on the rocket's pan
+ * as soon as he is off the shelf and in the wheel; then, while the wheel has him, one under the
+ * long drop at the right wall and one in the hole in the bottom floor. `rocket` as a number is
+ * a time to fire it at, whatever he is doing.
  * Heights are written as if the mill stood where the larder does: it hangs two storeys down.
  */
-export function millPlan(options: { sluice?: number | false; cushion?: boolean | number; stopHole?: boolean } = {}): Move[] {
-  const { sluice = 0.3, cushion = true, stopHole = true } = options;
+export function millPlan(options: { sluice?: number | false; rocket?: boolean | number; cushion?: boolean | number; stopHole?: boolean } = {}): Move[] {
+  const { sluice = 0.3, rocket = true, cushion = true, stopHole = true } = options;
   const at = (when: Move["when"], x: number, y: number): Move => ({ when, x, y: y - STOREY * 2 });
   const riding = (game: Game): boolean => game.egg.x > -0.2 && game.wheels.some((wheel) => wheel.wet);
+  const jam = MILLROOM.wheels[0]!.jam!;
+  // Off the end of the shelf: the bale will be half a second getting there.
+  const aboard = (game: Game): boolean => game.egg.x > jam.plank.x1 - 0.1;
   return [
     ...(sluice === false ? [] : [at((game) => game.time > sluice, 1.75, 30)]),
+    ...(rocket === false ? [] : [{ when: cue(rocket, aboard), x: jam.pan.x, y: jam.pan.y + 0.4 }]),
     ...(cushion === false ? [] : [at(typeof cushion === "number" ? (game) => game.time > cushion : riding, 3.2, 21.2)]),
     ...(stopHole ? [at((game) => game.egg.x > 1.2, 0.6, 19.2)] : []),
   ];

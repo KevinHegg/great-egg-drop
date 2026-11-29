@@ -242,6 +242,16 @@ export interface WheelDef {
   /** The cistern, and where its trough ends over the wheel. The view's business only. */
   tank: { x0: number; y0: number; x1: number; y1: number };
   spout: { x: number; y: number };
+  /**
+   * The shelf he comes in on, with its end jammed between the paddles. While it is there the
+   * wheel cannot turn, wet or dry: it holds him, and he sits in it. One of the Queen's birthday
+   * rockets is lashed under the shelf, and a bale on the gold pan below strikes its match: it
+   * goes at once, and takes the shelf with it. Then the wheel is as it would be without: if the
+   * water is in, it carries him over; if it is not, it gives under him. And if he is still on
+   * the shelf when the rocket goes, he goes too. `plank` is the shelf's top face, from the wall
+   * to the end that is in the wheel.
+   */
+  jam?: { plank: { x0: number; y0: number; x1: number; y1: number }; pan: { x: number; y: number; w: number }; rocket: { x: number; y: number } };
 }
 
 /**
@@ -609,6 +619,8 @@ export interface KegDef {
   /** The way the fuse goes, from the pan to the keg. */
   fuse: Array<{ x: number; y: number }>;
 }
+/** How fast he goes up with a rocket that takes his shelf from under him. */
+export const ROCKET_TOSS = 7;
 export const FUSE = 3;
 export const KEG_BLAST = 3.2;
 export const KEG_SHAKE = 4.8;
@@ -824,6 +836,15 @@ function lowered(level: LevelDef, by: number): LevelDef {
       pan: { ...wheel.pan, y: wheel.pan.y - by },
       tank: { ...wheel.tank, y0: wheel.tank.y0 - by, y1: wheel.tank.y1 - by },
       spout: { x: wheel.spout.x, y: wheel.spout.y - by },
+      ...(wheel.jam
+        ? {
+            jam: {
+              plank: { ...wheel.jam.plank, y0: wheel.jam.plank.y0 - by, y1: wheel.jam.plank.y1 - by },
+              pan: { ...wheel.jam.pan, y: wheel.jam.pan.y - by },
+              rocket: { x: wheel.jam.rocket.x, y: wheel.jam.rocket.y - by },
+            },
+          }
+        : {}),
     })),
     doors: level.doors.map((door) => ({
       ...door,
@@ -1085,6 +1106,8 @@ const HOLE_WELL = { x0: HOLE.x - PLUG.well / 2, x1: HOLE.x + PLUG.well / 2 };
 const MILL_CATCH = 4 - BALE_W / 2 - 0.02;
 /** The pan on the sluice lever, up by the cistern. */
 const SLUICE = { x: 1.75, y: 29.95, w: 1.3 };
+/** How far in between the paddles the end of his shelf is jammed; and the rocket under the shelf, with its pan on the wall below. */
+const WEDGE = { x1: HEAD.x + 0.42, rocket: -3.05, pan: { x: -3.15, y: 26.7, w: 1.5 } };
 
 /**
  * The third screen, written as if it stood where the first does. He comes in through the hatch
@@ -1092,7 +1115,9 @@ const SLUICE = { x: 1.75, y: 29.95, w: 1.3 };
  * him and lets him down into a pan: a bale on the sluice lever lets the water in, and then it
  * carries him over the top and drops him on a bed of straw. While it does there is time to
  * get ready for what comes after: the long drop at the right wall, and the hole in the bottom
- * floor. Three things to do and four bales: one to spare.
+ * floor. But the end of the shelf he comes in on is jammed in the wheel, and with it there the
+ * wheel will not turn for the water: it holds him, and he sits in it until the rocket lashed
+ * under the shelf has taken the shelf away. Four things to do and five bales: one to spare.
  */
 const MILL_HERE: LevelDef = {
   key: "mill",
@@ -1106,15 +1131,14 @@ const MILL_HERE: LevelDef = {
   start: { x: -3.5, y: 30.2 },
   // A backward spin: he dithers under the hatch for a moment before the shelf takes him.
   shove: 3,
-  bales: 4,
+  bales: 5,
   spare: 1,
   blocks: [
     box(-4.8, 12.6, -4, 31.4, "wall"),
     box(4, 12.6, 4.8, 31.4, "wall"),
     box(-4, 13.4, 4, FLOOR, "stone"),
 
-    // The shelf under the hatch, which ends just clear of the wheel's paddles.
-    slab(-4, headAt(-4), HEAD.x, HEAD.y, 0.3, "wood"),
+    // The shelf under the hatch is the wheel's: it is what jams it, and it goes with the rocket.
     // The tray the dry wheel lets him down into.
     box(TRAY.x0, TRAY.y - 0.2, TRAY.x1, TRAY.y, "iron"),
     box(TRAY.x1 - 0.2, TRAY.y, TRAY.x1, TAIL.y - 0.3, "iron"),
@@ -1157,6 +1181,11 @@ const MILL_HERE: LevelDef = {
       pan: SLUICE,
       tank: { x0: 2.75, y0: 29.3, x1: 4, y1: 30.55 },
       spout: { x: 0.95, y: 29.3 },
+      jam: {
+        plank: { x0: -4, y0: headAt(-4), x1: WEDGE.x1, y1: headAt(WEDGE.x1) },
+        pan: WEDGE.pan,
+        rocket: { x: WEDGE.rocket, y: headAt(WEDGE.rocket) - PLANK_THICK - 0.22 },
+      },
     },
   ],
   mines: [],
@@ -2785,6 +2814,7 @@ export type GameEvent =
   | { type: "thud"; x: number; y: number }
   | { type: "stuck"; id: number; x: number; y: number }
   | { type: "fuse"; x: number; y: number }
+  | { type: "rocket"; rode: boolean; x: number; y: number }
   | { type: "bang"; near: boolean; x: number; y: number }
   | { type: "shaken"; id: number; x: number; y: number }
   | { type: "caged"; x: number; y: number }
@@ -2896,7 +2926,8 @@ export class Game {
   /** `hit` is the speed of the hardest bale to come down on it since it last threw. */
   private readonly planks: Array<{ body: RAPIER.RigidBody; def: SeesawDef; hit: number; up: boolean; spin: number; lip: RAPIER.Collider | null; threw: number }> = [];
   /** `openAt` is when a bale came down on its sluice pan (before that, -1); `wet` once the water has reached it. */
-  private readonly mills: Array<{ body: RAPIER.RigidBody; def: WheelDef; pan: RAPIER.Collider; wood: RAPIER.Collider[]; openAt: number; wet: boolean }> = [];
+  /** `jam` is the shelf that is stuck in it, while it is; `match` is the pan that fires the rocket under that shelf. */
+  private readonly mills: Array<{ body: RAPIER.RigidBody; def: WheelDef; pan: RAPIER.Collider; wood: RAPIER.Collider[]; openAt: number; wet: boolean; jam: RAPIER.Collider | null; match: RAPIER.Collider | null }> = [];
   /** The revolving doors: how far each has turned, and where it is to stop. */
   private readonly gates: Array<{
     body: RAPIER.RigidBody;
@@ -3124,7 +3155,8 @@ export class Game {
         RAPIER.RigidBodyDesc.dynamic()
           .setTranslation(def.x, def.y, 0)
           .enabledTranslations(false, false, false)
-          .enabledRotations(false, false, true)
+          // With a shelf jammed in it, it cannot even turn.
+          .enabledRotations(false, false, !def.jam)
           .setCanSleep(false)
           .setCcdEnabled(true)
           .setAngularDamping(WHEEL_DRAG),
@@ -3151,7 +3183,20 @@ export class Game {
         );
       }
       const pan = this.plate(def.pan);
-      this.mills.push({ body, def, pan, wood, openAt: -1, wet: false });
+      let jam: RAPIER.Collider | null = null;
+      if (def.jam) {
+        const board = def.jam.plank;
+        const turn = Math.atan2(board.y1 - board.y0, board.x1 - board.x0);
+        jam = this.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(Math.hypot(board.x1 - board.x0, board.y1 - board.y0) / 2, PLANK_THICK / 2, 1)
+            .setTranslation((board.x0 + board.x1) / 2 + (Math.sin(turn) * PLANK_THICK) / 2, (board.y0 + board.y1) / 2 - (Math.cos(turn) * PLANK_THICK) / 2, 0)
+            .setRotation(quat(turn))
+            .setFriction(0.8)
+            .setRestitution(0),
+          ground,
+        );
+      }
+      this.mills.push({ body, def, pan, wood, openAt: -1, wet: false, jam, match: def.jam ? this.plate(def.jam.pan) : null });
     }
 
     for (const def of level.tanks) {
@@ -3543,7 +3588,8 @@ export class Game {
   }
 
   /** `flow` is how far the water has got from the cistern to the wheel: 0 shut, 1 there. */
-  get wheels(): Array<Pose & { def: WheelDef; open: boolean; flow: number; wet: boolean }> {
+  /** `jammed` is whether the shelf is still stuck in it. */
+  get wheels(): Array<Pose & { def: WheelDef; open: boolean; flow: number; wet: boolean; jammed: boolean }> {
     return this.mills.map((mill) => ({
       x: mill.def.x,
       y: mill.def.y,
@@ -3552,6 +3598,7 @@ export class Game {
       open: mill.openAt >= 0,
       flow: mill.openAt < 0 ? 0 : Math.min(1, (this.time - mill.openAt) / RACE),
       wet: mill.wet,
+      jammed: mill.jam !== null,
     }));
   }
 
@@ -3755,6 +3802,13 @@ export class Game {
       if (socket.seat && this.free(socket.x, socket.seat.y, socket.seat.turn)) return { x: socket.x, y: socket.seat.y, turn: socket.seat.turn };
       return { x: socket.x, y: this.lifted(socket.x, ay), turn: 0 };
     }
+    for (const mill of this.mills) {
+      // A tap at the rocket under a jammed wheel's shelf, or at its pan, is a bale on the pan: while the rocket is there.
+      const jam = mill.def.jam;
+      if (!jam || !mill.jam) continue;
+      const pan = Math.abs(x - jam.pan.x) < jam.pan.w / 2 + 0.3 && y > jam.pan.y - 0.5 && y < jam.pan.y + 1.5;
+      if (pan || Math.hypot(x - jam.rocket.x, y - jam.rocket.y) < 0.6) return { x: jam.pan.x, y: jam.pan.y + BALE_H / 2 + 0.03, turn: 0 };
+    }
     for (const cask of this.powder) {
       // A tap at a keg, or at its tinderbox, is a bale on the tinderbox's pan: until that is done once.
       const def = cask.def;
@@ -3862,6 +3916,7 @@ export class Game {
     this.time += STEP;
     this.weigh();
     this.sluice();
+    this.unjam();
     this.brake();
     this.stop();
     this.stow();
@@ -3962,6 +4017,36 @@ export class Game {
         for (const collider of mill.wood) this.soft.add(collider.handle);
         this.events.push({ type: "water", x: mill.def.spout.x, y: mill.def.y + mill.def.r });
       }
+    }
+  }
+
+  /**
+   * A bale on the pan under a jammed wheel's shelf fires the rocket that is lashed to the shelf,
+   * and is gone with it. The shelf goes at once, and the wheel is free: to turn with the water
+   * if it is in, and to give under him if it is not. If he is on the shelf, he is thrown.
+   */
+  private unjam(): void {
+    for (const mill of this.mills) {
+      const jam = mill.def.jam;
+      if (!jam || !mill.jam || !mill.match) continue;
+      const bale = this.pressed(mill.match);
+      if (!bale) continue;
+      this.scrap(bale);
+      const p = this.eggBody.translation();
+      const board = jam.plank;
+      const top = board.y0 + ((board.y1 - board.y0) * (p.x - board.x0)) / (board.x1 - board.x0);
+      // His middle over the shelf, and near enough above it to be standing on it.
+      const rode = this.phase === "run" && p.x > board.x0 && p.x < board.x1 && p.y > top && p.y < top + 1.1;
+      this.world.removeCollider(mill.jam, true);
+      mill.jam = null;
+      mill.body.setEnabledRotations(false, false, true, true);
+      this.events.push({ type: "rocket", rode, x: jam.rocket.x, y: jam.rocket.y });
+      // Something has happened at last: the hook, which was on its way, starts again.
+      this.idle = 0;
+      this.warned = false;
+      if (!rode) continue;
+      this.eggBody.setLinvel({ x: -0.6, y: ROCKET_TOSS, z: 0 }, true);
+      this.eggBody.setAngvel({ x: 0, y: 0, z: 9 }, true);
     }
   }
 
@@ -5261,6 +5346,8 @@ export class Game {
     // In a dumbwaiter's car, or in the bucket under a barrel's run, the hook is as slow to come as it is to a see-saw's seat.
     this.waiting =
       this.inSeat ||
+      // In a wheel that is jammed, too: it is going nowhere until the rocket has gone.
+      this.mills.some((mill) => mill.jam !== null && Math.hypot(p.x - mill.def.x, p.y - mill.def.y) < mill.def.r) ||
       this.hoists.some((hoist) => hoist.aboard) ||
       this.guns.some((gun) => this.bored(gun)) ||
       this.casks.some((cask) => p.x > cask.def.bucket.x0 && p.x < cask.def.bucket.x1 && p.y > cask.def.bucket.y0 && p.y < cask.def.bucket.y1);

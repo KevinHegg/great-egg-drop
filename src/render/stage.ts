@@ -120,6 +120,24 @@ const MICE: ReadonlyArray<readonly [number, number]> = [
   [-0.36, -0.04],
 ];
 
+/**
+ * The shelf jammed in a water wheel, and the rocket that takes it out: where the shelf lies, how
+ * long it has been gone (or less than nothing, while it is there), and the way out it goes by.
+ */
+interface Wedge {
+  plank: pc.Entity;
+  rocket: pc.Entity;
+  flame: pc.Entity;
+  cord: pc.Entity[];
+  home: { x: number; y: number; turn: number };
+  long: number;
+  exit: number;
+  top: number;
+  away: number;
+  smoke: number;
+  banged: boolean;
+}
+
 interface Puff {
   entity: pc.Entity;
   life: number;
@@ -161,7 +179,7 @@ export class Stage {
   private held: number | null = null;
   private holdAsk: { lowest: number; cover: number; highest: number | null } | null = null;
   /** The water wheels of the room being played, and how far open each sluice is drawn. */
-  private mills: Array<{ def: WheelDef; wheel: pc.Entity; lever: pc.Entity; gate: pc.Entity; gateY: number; stream: pc.Entity; reach: number; fall: pc.Entity; k: number; drip: number }> = [];
+  private mills: Array<{ def: WheelDef; wheel: pc.Entity; lever: pc.Entity; gate: pc.Entity; gateY: number; stream: pc.Entity; reach: number; fall: pc.Entity; k: number; drip: number; wedge: Wedge | null }> = [];
   /** The revolving doors of the room being played: the leaves, and each shutter with how far open it is drawn. */
   private turns: Array<{
     def: DoorDef;
@@ -893,8 +911,59 @@ export class Stage {
       this.tray(lever, [def.pan.x - pivot.x, 0, 0], def.pan.w);
       this.shape("box", lever, [0.34, -0.3, 0.52], [0.05, 0.5, 0.05], m.iron);
 
-      if (here) this.mills.push({ def, wheel, lever, gate, gateY, stream, reach: run, fall, k: 0, drip: 0 });
+      const wedge = def.jam ? this.buildWedge(level, def.jam) : null;
+      if (here) this.mills.push({ def, wheel, lever, gate, gateY, stream, reach: run, fall, k: 0, drip: 0, wedge });
     }
+  }
+
+  /**
+   * The shelf that has a wheel jammed, with its end in between the paddles; the Queen's birthday
+   * rocket lashed under it; and the gold pan the rocket's match is on, with the cord between them.
+   */
+  private buildWedge(level: LevelDef, jam: NonNullable<WheelDef["jam"]>): Wedge {
+    const m = this.m;
+    const board = jam.plank;
+    const long = Math.hypot(board.x1 - board.x0, board.y1 - board.y0);
+    const turn = Math.atan2(board.y1 - board.y0, board.x1 - board.x0);
+    const home = { x: (board.x0 + board.x1) / 2 + (Math.sin(turn) * PLANK_THICK) / 2, y: (board.y0 + board.y1) / 2 - (Math.cos(turn) * PLANK_THICK) / 2, turn: turn * RAD };
+    const plank = this.group("shelf", this.scene, [home.x, home.y, 0], [0, 0, home.turn]);
+    this.shape("box", plank, [0, 0, 0], [long, PLANK_THICK, 1.5], m.oak);
+    for (const along of [-0.34, 0.12]) this.shape("box", plank, [along * long, 0, 0], [0.1, PLANK_THICK + 0.05, 1.56], m.iron);
+    // The end the paddles have hold of is shod with iron, and bitten.
+    this.shape("box", plank, [long / 2 - 0.1, 0, 0], [0.2, PLANK_THICK + 0.06, 1.56], m.iron);
+    // The rocket lies along the under side of it, at the front, with its nose up the shelf.
+    const dx = jam.rocket.x - home.x;
+    const dy = jam.rocket.y - home.y;
+    const at = { x: dx * Math.cos(turn) + dy * Math.sin(turn), y: -dx * Math.sin(turn) + dy * Math.cos(turn) };
+    const rocket = this.group("rocket", plank, [at.x, at.y, 0.5], [0, 0, 90]);
+    this.shape("cylinder", rocket, [0, 0, 0], [0.34, 0.86, 0.34], m.vermilion);
+    for (const up of [-0.3, 0.02, 0.34]) this.shape("cylinder", rocket, [0, up, 0], [0.36, 0.07, 0.36], m.gold);
+    this.shape("cone", rocket, [0, 0.64, 0], [0.4, 0.44, 0.4], m.lapis);
+    this.shape("box", rocket, [0, -0.44, 0], [0.62, 0.26, 0.05], m.lapis);
+    this.shape("box", rocket, [0, -0.44, 0], [0.05, 0.26, 0.62], m.lapis);
+    this.shape("box", rocket, [-0.2, -0.75, 0], [0.05, 1.5, 0.05], m.oakDark);
+    const flame = this.group("flame", rocket, [0, -0.5, 0], [0, 0, 180]);
+    this.shape("cone", flame, [0, 0.4, 0], [0.34, 0.8, 0.34], m.fire);
+    this.shape("cone", flame, [0, 0.28, 0], [0.2, 0.5, 0.2], m.gold);
+    flame.enabled = false;
+    // Lashed on with a good deal of cord.
+    for (const along of [-0.26, 0.24]) this.shape("box", plank, [at.x + along, at.y / 2 - 0.04, 0], [0.07, PLANK_THICK + 0.52, 1.6], m.hay);
+    // The match is on a pan of its own, on a bracket from the wall under it.
+    const pan = jam.pan;
+    this.tray(this.scene, [pan.x, pan.y, 0], pan.w, true);
+    this.shape("box", this.scene, [(level.left + pan.x) / 2, pan.y - 0.1, -0.5], [pan.x - level.left, 0.09, 0.1], m.oakDark, [0, 0, 0], true);
+    this.shape("box", this.scene, [level.left + 0.08, pan.y - 0.4, -0.5], [0.09, 0.6, 0.1], m.oakDark, [0, 0, 0], true);
+    const box = { x: pan.x - pan.w / 2 + 0.3, y: pan.y + 0.16 };
+    this.shape("box", this.scene, [box.x, box.y, -0.72], [0.42, 0.26, 0.24], m.iron, [0, 0, 0], true);
+    this.shape("box", this.scene, [box.x, box.y + 0.15, -0.72], [0.46, 0.05, 0.28], m.gold, [0, 0, 0], true);
+    // Its cord goes up the wall and along to the rocket's tail.
+    const tail = { x: jam.rocket.x + Math.cos(turn) * 0.5, y: jam.rocket.y + Math.sin(turn) * 0.5 };
+    const way = [{ x: box.x, y: box.y + 0.1 }, { x: level.left + 0.16, y: box.y + 0.5 }, { x: level.left + 0.16, y: tail.y - 0.35 }, tail];
+    const cord = way.slice(1).map((to, index) => {
+      const from = way[index]!;
+      return this.shape("box", this.scene, [(from.x + to.x) / 2, (from.y + to.y) / 2, 0.6], [Math.hypot(to.x - from.x, to.y - from.y) + 0.05, 0.09, 0.09], m.char, [0, 0, Math.atan2(to.y - from.y, to.x - from.x) * RAD]);
+    });
+    return { plank, rocket, flame, cord, home, long, exit: level.start.x, top: level.top, away: -1, smoke: 0, banged: false };
   }
 
   /** A revolving door: the drum with its shutters, the quilted leaves, and the brake lever with its pan. */
@@ -1863,6 +1932,72 @@ export class Stage {
     }
   }
 
+  /**
+   * The shelf where it is, while it has the wheel; and once the rocket has gone, on its way: up off
+   * the wheel, nose round to the hatch he came in by, and out through it, with a bang somewhere above.
+   */
+  private fly(wedge: Wedge, jammed: boolean, dt: number): void {
+    const m = this.m;
+    const { plank, home } = wedge;
+    if (jammed) {
+      wedge.away = -1;
+      wedge.banged = false;
+      plank.enabled = true;
+      plank.setLocalPosition(home.x, home.y, 0);
+      plank.setLocalEulerAngles(0, 0, home.turn);
+      plank.setLocalScale(1, 1, 1);
+      wedge.flame.enabled = false;
+      for (const piece of wedge.cord) piece.enabled = true;
+      return;
+    }
+    for (const piece of wedge.cord) piece.enabled = false;
+    wedge.away = Math.max(0, wedge.away) + dt;
+    const t = wedge.away;
+    if (!wedge.banged && t > 0.95) {
+      wedge.banged = true;
+      const y = wedge.top - 0.5;
+      this.burst(wedge.exit, y, m.fire, 16, 0.4, 6);
+      this.burst(wedge.exit, y, m.gold, 18, 0.16, 7);
+      this.burst(wedge.exit, y, m.vermilion, 10, 0.16, 6);
+      this.burst(wedge.exit, y, m.lapis, 10, 0.16, 6);
+      this.burst(wedge.exit, y, m.oak, 12, 0.22, 4.5);
+      this.burst(wedge.exit, y, m.dust, 8, 0.4, 2);
+      this.shake = Math.max(this.shake, 0.55);
+    }
+    if (!plank.enabled) return;
+    const k = Math.min(1, Math.max(0, (t - 0.05) / 0.3));
+    const ease = k * k * (3 - 2 * k);
+    const turn = home.turn + (-90 - home.turn) * ease;
+    const x = home.x + (wedge.exit - home.x) * ease;
+    const y = home.y + 16 * t * t;
+    // Which way its nose points; and how much of it is still this side of the ceiling.
+    const nose = { x: -Math.cos(turn / RAD), y: -Math.sin(turn / RAD) };
+    const half = wedge.long / 2;
+    const tip = y + nose.y * half;
+    const foot = y - nose.y * half;
+    const cap = wedge.top + 0.1;
+    const left = tip <= cap ? 1 : Math.max(0, (cap - foot) / (tip - foot));
+    if (left < 0.04) {
+      plank.enabled = false;
+      return;
+    }
+    plank.setLocalScale(left, 1, 1);
+    plank.setLocalPosition(x - nose.x * half * (1 - left), y - nose.y * half * (1 - left), 0);
+    plank.setLocalEulerAngles(0, 0, turn);
+    wedge.flame.enabled = true;
+    const flicker = 0.8 + Math.sin(this.clock * 60) * 0.25;
+    wedge.flame.setLocalScale(1, flicker / Math.max(0.2, left), 1);
+    wedge.smoke -= dt;
+    if (wedge.smoke <= 0) {
+      wedge.smoke = 0.016;
+      const from = wedge.rocket.getPosition();
+      const n = Math.floor(this.clock * 60);
+      const back: Triple = [-nose.x * 1.5 + ((n % 3) - 1) * 0.4, -nose.y * 1.5 - 0.3, 0];
+      this.puff([from.x - nose.x * 0.6, from.y - nose.y * 0.6, from.z], m.steam, 0.46 + (n % 3) * 0.12, 0.9, back);
+      if (n % 2 === 0) this.puff([from.x - nose.x * 0.5, from.y - nose.y * 0.5, from.z], n % 4 === 0 ? m.gold : m.fire, 0.16, 0.4, [back[0] * 2, back[1] * 2, ((n % 5) - 2) * 0.5]);
+    }
+  }
+
   /** Draw a keg's fuse as it is when it has been burning this long: what is burnt is gone, and the spark is at the end of what is left. */
   private burn(keg: (typeof this.brandies)[number], lit: number): { x: number; y: number } {
     const lengths = keg.cord.map((_, index) => Math.hypot(keg.way[index + 1]!.x - keg.way[index]!.x, keg.way[index + 1]!.y - keg.way[index]!.y));
@@ -2466,7 +2601,10 @@ export class Stage {
     game.wheels.forEach((state, index) => {
       const mill = this.mills[index];
       if (!mill) return;
-      mill.wheel.setLocalEulerAngles(0, 0, state.turn * RAD);
+      // With the water on it and the shelf in it, a wheel strains and gets nowhere.
+      const strain = state.wet && state.jammed ? Math.sin(this.clock * 46) * 0.014 : 0;
+      mill.wheel.setLocalEulerAngles(0, 0, (state.turn + strain) * RAD);
+      if (mill.wedge) this.fly(mill.wedge, state.jammed, dt);
       mill.k += ((state.open ? 1 : 0) - mill.k) * Math.min(1, dt * 10);
       mill.lever.setLocalEulerAngles(0, 0, -7 * (1 - mill.k));
       const at = mill.gate.getLocalPosition();
@@ -3145,6 +3283,20 @@ export class Stage {
         this.burst(event.x, event.y + 0.3, m.fire, 8, 0.2, 4);
         this.burst(event.x, event.y + 0.3, m.steam, 5, 0.5, 1.6);
         break;
+      case "rocket": {
+        // The match takes its bale with it; and the shelf comes out of the wheel with splinters.
+        const jam = game.level.wheels.find((wheel) => wheel.jam)?.jam;
+        if (jam) {
+          this.burst(jam.pan.x, jam.pan.y + 0.3, m.hay, 16, 0.4, 5);
+          this.burst(jam.pan.x, jam.pan.y + 0.3, m.fire, 8, 0.2, 4);
+          this.burst(jam.plank.x1, jam.plank.y1, m.oak, 10, 0.18, 5);
+          this.burst(jam.plank.x1, jam.plank.y1, m.dust, 6, 0.3, 2);
+        }
+        this.burst(event.x, event.y, m.fire, 12, 0.3, 5);
+        this.burst(event.x, event.y, m.gold, 10, 0.14, 6);
+        this.shake = Math.max(this.shake, 0.5);
+        break;
+      }
       case "bang":
         this.burst(event.x, event.y + 0.3, m.fire, 22, 0.6, 7.5);
         this.burst(event.x, event.y + 0.3, m.ember, 14, 0.4, 5.5);

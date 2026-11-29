@@ -75,10 +75,16 @@ The Scullery has a see-saw that will not wait for him. He crawls across its red 
 the far end into a cage; a bale on its gold end while he is still on the red throws him clear.
 Too soon and the plank has gone over before he gets there; too late and he is in the cage.
 
-The Mill has a water wheel in it, and the wheel is dry. A dry wheel is loose on its axle: it
-gives under him and lets him down into a pan. A bale on the gold pan of the sluice lever (a
-weight again) lets the water in, and a moment later the wheel is turning the other way and
-carries him over the top. While it has him there is time to get ready for what comes after.
+The Mill has a water wheel in it, and the wheel is dry, and jammed: the end of the shelf he
+comes in on is in between its paddles. So he rolls off the shelf into the wheel and sits there.
+Lashed under the shelf is one of the Queen's birthday rockets, and its match is on a gold pan
+on the wall below it: a bale on that pan and the rocket goes, up through the hatch, and takes
+the shelf with it. What the wheel does then depends on the water. A dry wheel is loose on its
+axle: it gives under him and lets him down into a pan. A bale on the gold pan of the sluice
+lever (a weight again) lets the water in, and a wet wheel, once it is free, turns the other way
+and carries him over the top. So: the water first, then the rocket, and the rocket not before
+he is off the shelf, or he goes with it. While he sits in the wheel there is time to get ready
+for what comes after, though not all day: the hook comes for him there as it does anywhere.
 
 The Buttery has a revolving door in it: a drum with one way in, at the top, and three shutters,
 right, bottom and left. It starts turning once he is inside. A bale on the gold pan of its brake
@@ -305,7 +311,7 @@ npm test                         # headless: winnable, not by doing nothing, rep
 npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts 1.2:2.9,22.8 2:-1.1,18.9 4.8:0,24.2
                                  #   npx tsx scripts/kitchen.ts room=scullery 0.3:1.3,28.5 2.7:-3,24
-                                 #   npx tsx scripts/kitchen.ts room=mill 0.3:1.75,30 2.7:3.2,21.2 4:0.6,19.2
+                                 #   npx tsx scripts/kitchen.ts room=mill 0.3:1.75,30 3:-3.15,27.1 3.4:3.2,21.2 4.5:0.6,19.2
                                  #   npx tsx scripts/kitchen.ts room=buttery 0.3:-0.7,29.5 7:1.7,20.4 14.6:-0.7,29.5
                                  #   npx tsx scripts/kitchen.ts room=cistern 1:0.6,19 2:-0.6,19.5 9.5:-1.5,27.2
                                  #   npx tsx scripts/kitchen.ts room=servery 0.3:2.9,26.2 5.7:0,22 8.4:2.9,26.2

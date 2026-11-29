@@ -332,36 +332,92 @@ test("scullery: the same taps give the same run, to the last bit", () => {
 
 const mill = (hands: (game: Game) => Input, limit = 40) => run(hands, limit, MILLROOM);
 
-test("mill: three bales in the right places, and one to spare", () => {
+test("mill: four bales in the right places, and one to spare", () => {
   assert.ok(IDLE > 2, "the hook gives him a moment");
-  const { game, events } = mill(pilot(millPlan()));
-  assert.equal(game.phase, "home");
-  assert.equal(game.cracks, 0);
-  assert.equal(game.balesLeft, 1);
-  assert.equal(count(events, "sluice"), 1);
-  assert.equal(count(events, "water"), 1);
+  for (const hands of [pilot, inAnyOrder]) {
+    const { game, events } = mill(hands(millPlan()));
+    assert.equal(game.phase, "home");
+    assert.equal(game.cracks, 0);
+    assert.equal(game.stars, 3);
+    assert.equal(MILLROOM.bales, 5);
+    assert.equal(game.balesLeft, 1);
+    assert.equal(count(events, "sluice"), 1);
+    assert.equal(count(events, "water"), 1);
+    const rocket = events.filter((event) => event.type === "rocket") as Array<Extract<GameEvent, { type: "rocket" }>>;
+    assert.deepEqual(rocket.map((event) => event.rode), [false]);
+  }
 });
 
-test("mill: left alone, the dry wheel gives under him and lets him down into the pan", () => {
-  const { game } = mill(() => ({}));
+test("mill: left alone, the shelf jammed in the wheel holds it, and he sits in it until the hook comes", () => {
+  const { game, events } = mill(() => ({}));
+  assert.equal(game.phase, "caught");
+  const wheel = game.wheels[0]!;
+  assert.equal(wheel.jammed, true);
+  assert.ok(Math.abs(wheel.turn) < 1e-6, "the wheel has not moved");
+  assert.ok(Math.hypot(game.egg.x - wheel.x, game.egg.y - wheel.y) < wheel.def.r, "he is in the wheel");
+  // The hook is as slow to come to him there as it is to a see-saw's seat.
+  assert.equal(count(events, "caught"), 1);
+  const sat = game.time - 2.7;
+  assert.ok(sat > SEAT_IDLE - 0.6 && sat < SEAT_IDLE + 0.6, `he sat ${sat.toFixed(2)}s`);
+  // And the water makes no difference to a wheel that cannot turn.
+  const wet = mill(pilot(millPlan({ rocket: false, cushion: false, stopHole: false })));
+  assert.equal(wet.game.phase, "caught");
+  assert.equal(wet.game.wheels[0]!.wet, true);
+  assert.ok(Math.abs(wet.game.wheels[0]!.turn) < 1e-6);
+});
+
+test("mill: the rocket takes the shelf and is gone with its bale; with no water in, the freed wheel gives under him and lets him down into the pan", () => {
+  const { game, events } = mill(pilot(millPlan({ sluice: false })));
   assert.equal(game.phase, "fried");
-  assert.ok(game.time < 6);
+  assert.equal(count(events, "rocket"), 1);
+  assert.equal(game.wheels[0]!.jammed, false);
   assert.ok(game.wheels[0]!.turn > 0.5, "the wheel should have turned back under him");
+  assert.equal(game.bales.length, 0, "the bale that struck the match is gone");
+  // A tap at the rocket is a tap at its pan, while there is a rocket.
+  const jam = MILLROOM.wheels[0]!.jam!;
+  const fresh = new Game(MILLROOM);
+  const seat = fresh.aim(jam.pan.x, jam.pan.y + 0.3);
+  assert.deepEqual(fresh.aim(jam.rocket.x, jam.rocket.y), seat);
+  assert.ok(Math.abs(seat.x - jam.pan.x) < 0.01 && seat.y > jam.pan.y);
+  assert.notDeepEqual(game.aim(jam.rocket.x, jam.rocket.y), seat);
+  fresh.dispose();
 });
 
-test("mill: the water takes its moment to come down, and then the wheel turns at its own rate", () => {
+test("mill: fired while he is still on the shelf, the rocket takes him with it", () => {
+  for (const at of [0, 0.5, 1]) {
+    const { game, events } = mill(inAnyOrder(millPlan({ rocket: at })));
+    const rocket = events.find((event) => event.type === "rocket") as Extract<GameEvent, { type: "rocket" }>;
+    assert.equal(rocket.rode, true, `fired at ${at}s`);
+    assert.notEqual(game.phase, "home", `fired at ${at}s`);
+  }
+});
+
+test("mill: the rocket can be fired at any time from when he is in the wheel until the hook is nearly there", () => {
+  const span = window(MILLROOM, (at) => millPlan({ rocket: at }), 11);
+  assert.ok(span[0] >= 1.5 && span[0] <= 2.25, `the first moment: ${span}`);
+  assert.ok(span[1] - span[0] >= 6, `how long there is: ${span}`);
+  // Every one of them with three stars.
+  for (const at of [2.25, 4, 6, 8]) assert.equal(mill(pilot(millPlan({ rocket: at }))).game.stars, 3, `fired at ${at}s`);
+});
+
+test("mill: the water takes its moment to come down, and then the wheel turns at its own rate once it is free", () => {
   const game = new Game(MILLROOM);
+  const jam = MILLROOM.wheels[0]!.jam!;
   game.start();
   const at: Record<string, number> = {};
   let before = 0;
-  while (game.time < 4) {
-    if (Math.abs(game.time - 3) < STEP / 2) before = game.wheels[0]!.turn;
-    // No one on the wheel: he is left sitting ready while the bale goes on the pan.
-    game.step(game.time < STEP ? { bale: { x: 1.75, y: 30 - STOREY * 2 } } : {});
+  let held = 1;
+  while (game.time < 4.5) {
+    if (Math.abs(game.time - 2) < STEP / 2) held = game.wheels[0]!.turn;
+    if (Math.abs(game.time - 3.5) < STEP / 2) before = game.wheels[0]!.turn;
+    // The water at once; and the rocket when he is in the wheel.
+    const bale = game.time < STEP ? { x: 1.75, y: 30 - STOREY * 2 } : Math.abs(game.time - 2.2) < STEP / 2 ? { x: jam.pan.x, y: jam.pan.y + 0.4 } : undefined;
+    game.step(bale ? { bale } : {});
     for (const event of game.drain()) at[event.type] ??= game.time;
   }
-  assert.ok(at.sluice !== undefined && at.water !== undefined);
+  assert.ok(at.sluice !== undefined && at.water !== undefined && at.rocket !== undefined);
   assert.ok(Math.abs(at.water - at.sluice - RACE) < 0.05, `the water took ${(at.water - at.sluice).toFixed(2)}s`);
+  assert.ok(at.water < 2 && Math.abs(held) < 1e-6, "with the water in and the shelf still there, it has not turned");
   const turned = before - game.wheels[0]!.turn;
   assert.ok(Math.abs(turned - WHEEL_TURN) < 0.1, `it turned ${turned.toFixed(2)} in a second`);
 });
@@ -373,8 +429,9 @@ test("mill: whenever the water is let in during the first two seconds, he gets h
   }
 });
 
-test("mill: let in too late, the water does not save him", () => {
-  assert.equal(mill(pilot(millPlan({ sluice: 3 }))).game.phase, "fried");
+test("mill: let in after the rocket has gone, the water does not save him; but it can wait as long as the rocket does", () => {
+  assert.equal(mill(inAnyOrder(millPlan({ sluice: 3 }))).game.phase, "fried");
+  assert.equal(mill(inAnyOrder(millPlan({ sluice: 6, rocket: 8 }))).game.stars, 3);
 });
 
 test("mill: with nothing under the drop at the wall he gets home with a crack", () => {
