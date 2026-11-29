@@ -2470,9 +2470,9 @@ const KEG: KegDef = {
   x: 3.45,
   y: boardAt(3.45) - PLANK_THICK - 0.42,
   plank: { x0: CUPBOARD.end, y0: boardAt(CUPBOARD.end), x1: 4, y1: boardAt(4) },
-  pan: { x: 3.15, y: 26.1 + PLUNGE, w: 1.6 },
+  pan: { x: 3.15, y: 26.8 + PLUNGE, w: 1.6 },
   fuse: [
-    { x: 3.72, y: 25.75 },
+    { x: 3.72, y: 26.45 },
     { x: 3.72, y: boardAt(3.72) + 0.25 },
     { x: 3.5, y: boardAt(3.45) - PLANK_THICK - 0.05 },
   ],
