@@ -1,12 +1,12 @@
 /**
- * One go at a room of a tower, event by event: `npx tsx scripts/trace.ts rocket low-fall 1.2:3,21 ...`
+ * One go at a room of a tower, event by event: `npx tsx scripts/trace.ts windy low-fall 1.2:3,21 ...`
  * Throws are "time:x,y", with heights as if the room stood at the top of the house.
  */
 import { Game, loadPhysics, type GameEvent } from "../src/sim/kitchen";
 import { TOWERS } from "../src/sim/towers";
 
 await loadPhysics();
-const [tower = "rocket", key = "", ...rest] = process.argv.slice(2);
+const [tower = "windy", key = "", ...rest] = process.argv.slice(2);
 const levels = TOWERS[tower]!.levels;
 const level = levels.find((each) => each.key === key) ?? levels[0]!;
 const down = levels[0]!.top - level.top;

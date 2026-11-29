@@ -1,18 +1,22 @@
-import { BALE_H, FLOOR, G, STOREY, box, breach, lowered, slab, type Block, type LevelDef } from "./kitchen";
+import { BALE_H, FLOOR, G, STOREY, WIND_TOWER, box, breach, lowered, slab, type Block, type LevelDef } from "./kitchen";
 
 /**
  * Towers other than the Queen's kitchen. A tower is the same egg and the same straw under
  * another law: here, how hard things fall. Its rooms are made of the kitchen's own parts and
  * nothing else, and each was passed by the referee (`referee.ts`) before anyone played it.
  *
- * This first one is a trial of the idea, in the kitchen's own look.
+ * The first is the Windy Tower: things fall slowly in it, so that a fan is stronger than a
+ * fall, and a wind tower that blows up can hold him in the air. It is in the kitchen's own look.
  */
 export interface Tower {
   key: string;
   name: string;
-  /** Its law, as the player is told it. */
+  /** Its law, as the player is told it; and the few lines on its front card that say how it is played. */
   law: string;
+  how: string;
   levels: LevelDef[];
+  /** Its Great Egg Run: how many eggs there are to get down it, and the straw on the cart at the top. */
+  run: { eggs: number; stock: number };
 }
 
 /** How hard things fall in the trial tower: a third as hard as in the kitchen, and a little over. */
@@ -359,11 +363,108 @@ const LANDING_ROOM = room({
   },
 });
 
-export const TOWERS: Record<string, Tower> = {
-  rocket: {
-    key: "rocket",
-    name: "The Slow Tower",
-    law: "Everything falls slowly",
-    levels: [LONG_FALL, CROSSWIND, TOAST_RACK, TRIFLE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
+// ---------------------------------------------------------------- The Updraught
+
+/** The wind tower, on its block in the middle of the floor: its mouth, how high its wind goes, and half how wide that is. */
+const SPOUT = { x: 0.4, y: 16.3, reach: 6.5, tall: 1 };
+/** The clockwork fan on the right wall, which blows across the bottom of that wind; and its gold pan. */
+const NUDGE = { x: 3.85, y: 18.8, pan: { x: 3.1, y: 19.75, w: 1.2 } };
+/** The floor between the tower and the roost, which falls to the roost. */
+const apronAt = (x: number): number => 15.5 + 0.5 * (x + 1.5);
+const APRON = { x0: -1.5, x1: SPOUT.x - 0.78 };
+const SPOUT_ROOST = roost(-1);
+
+/**
+ * A wind tower: a fan on the floor with its mouth to the ceiling. In this house its wind is
+ * stronger than the fall, so whoever comes down over it is thrown back up as far as he fell,
+ * and comes down again, and so on: he is safe there, and he is going nowhere, and the hook is
+ * on its way. The fan on the wall blows across the bottom of his bounce. Wound while he is
+ * down in front of it, it has him out of the wind and against the straw over the roost; wound
+ * while he is up out of its reach, it is wasted.
+ */
+const UPDRAUGHT_ROOM = room({
+  key: "low-up",
+  name: "The Updraught",
+  start: { x: SPOUT.x, y: 30.2 },
+  shove: 0,
+  bales: 3,
+  spare: 2,
+  blocks: [
+    box(SPOUT.x - 0.78, FLOOR, SPOUT.x + 0.78, SPOUT.y - WIND_TOWER, "stone"),
+    slab(APRON.x0, apronAt(APRON.x0), APRON.x1, apronAt(APRON.x1), 0.4, "stone"),
+    box(-4, FLOOR + 3.8, -3.9, 26, "nest", true),
+    ...SPOUT_ROOST.blocks,
+  ],
+  fans: [
+    { x: SPOUT.x, y: SPOUT.y, side: 1, reach: SPOUT.reach, tall: SPOUT.tall, up: true },
+    { x: NUDGE.x, y: NUDGE.y, side: -1, reach: 8, tall: 2, pan: NUDGE.pan },
+  ],
+  sockets: [{ x: NUDGE.pan.x, y0: NUDGE.y - 0.9, y1: NUDGE.pan.y + 1.4, reach: 1, seat: { y: NUDGE.pan.y + BALE_H / 2 + 0.03, turn: 0 } }],
+  nest: SPOUT_ROOST.nest,
+  words: {
+    opening: "The wind tower holds him up, and the hook is coming. Wind the fan when he is low, in front of it",
+    map: "Held up on the wind",
+    sign: "up",
+    fried: "There is no pan in this room. I do not know how he found one.",
+    broken: "He came out of the wind high up, and it is a hard floor. The fan when he is at the bottom of his bounce, in front of it.",
+    caught: "The wind tower will hold him up all day, and the hook does not wait all day. A bale on the wall fan's gold pan, when he is low.",
   },
+});
+
+// ---------------------------------------------------------------- The Flue
+
+/** The floor, which falls to the right from the left wall to the roost, with a hole in it. */
+const hearthAt = (x: number): number => 15.6 + 0.5 * (1.5 - x);
+const HEARTH_END = 1.5;
+const FLUE_HOLE = breach(hearthAt, -0.5, -1);
+/** The wind tower under the hole, on its block: it blows up through it. */
+const VENT = { x: FLUE_HOLE.pit.x, y: FLUE_HOLE.pit.y - 0.43, reach: 6.5, tall: 1 };
+const VENT_ROOST = roost(1);
+
+/**
+ * The same, and the way out of it is down. Here the wind comes up through a hole in the
+ * floor, and a bale in the hole is a lid on it: the wind stops, and he comes down on the
+ * bale. From the bottom of his bounce that is gentle, and the floor rolls him off it to the
+ * roost. From the top of it he bursts the bale, and with the lid gone the wind has him again.
+ * So the bale goes in when he is low.
+ */
+const FLUE = room({
+  key: "low-flue",
+  name: "The Flue",
+  start: { x: VENT.x, y: 30.2 },
+  shove: 0,
+  bales: 4,
+  spare: 2,
+  blocks: [
+    slab(-4, hearthAt(-4), FLUE_HOLE.high, hearthAt(FLUE_HOLE.high), 0.4, "stone"),
+    // The hole's own blocks, without the brackets a pan would hang on: there is a wind tower under this one.
+    ...FLUE_HOLE.blocks.filter((block) => block.look !== "iron"),
+    slab(FLUE_HOLE.low, hearthAt(FLUE_HOLE.low), HEARTH_END, hearthAt(HEARTH_END), 0.4, "stone"),
+    box(VENT.x - 0.78, FLOOR, VENT.x + 0.78, VENT.y - WIND_TOWER, "stone"),
+    ...VENT_ROOST.blocks,
+  ],
+  fans: [{ x: VENT.x, y: VENT.y, side: 1, reach: VENT.reach, tall: VENT.tall, up: true }],
+  sockets: [FLUE_HOLE.socket],
+  nest: VENT_ROOST.nest,
+  words: {
+    opening: "The wind comes up through the hole in the floor. A bale in the hole stops it: lay it when he is low",
+    map: "A lid on the wind",
+    sign: "up",
+    fried: "There is no pan in this room. I do not know how he found one.",
+    broken: "He came down hard on the floor. The bale in the hole, when he is at the bottom of his bounce.",
+    caught: "The wind will hold him up all day, and the hook does not wait all day. A bale in the hole in the floor, when he is low: from high up he only bursts it.",
+  },
+});
+
+/** The Windy Tower: seven rooms, and its own Great Egg Run. */
+const WINDY: Tower = {
+  key: "windy",
+  name: "The Windy Tower",
+  law: "The wind is stronger than the fall",
+  how: "Things fall slowly in this house, so the wind is stronger than the fall. A fan on a wall blows him across the room. A wind tower on the floor holds him up in the air. Tap, and a bale lands there a moment later.",
+  levels: [LONG_FALL, CROSSWIND, UPDRAUGHT_ROOM, TOAST_RACK, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
+  run: { eggs: 7, stock: 12 },
 };
+
+/** By the name on the address: `rocket` is what this one was called while it was the Slow Tower. */
+export const TOWERS: Record<string, Tower> = { windy: WINDY, rocket: WINDY };

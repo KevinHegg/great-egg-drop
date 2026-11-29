@@ -253,7 +253,7 @@ export class Stage {
   /** What each glowing paint glows with when the lights are on. */
   private readonly glows = new Map<string, pc.Color>();
   private toggles: Array<{ lever: pc.Entity; side: number; k: number }> = [];
-  private blowers: Array<{ blades: pc.Entity; lamps: [pc.Entity, pc.Entity]; ribbons: pc.Entity[]; motes: pc.Entity[]; key: pc.Entity | null; x: number; y: number; side: number; reach: number; tall: number; turn: number; k: number }> = [];
+  private blowers: Array<{ blades: pc.Entity; lamps: [pc.Entity, pc.Entity]; ribbons: pc.Entity[]; motes: pc.Entity[]; key: pc.Entity | null; x: number; y: number; side: number; reach: number; tall: number; up: boolean; turn: number; k: number }> = [];
   /** Each toaster: its lever, the hand of its dial, and the wires that are red while there is toast in. */
   private racks: Array<{ lever: pc.Entity; hand: pc.Entity; hot: pc.Entity[]; up: number; down: number; k: number }> = [];
   /** Each cannon: the barrel, which kicks, and the ball in it. */
@@ -1647,8 +1647,11 @@ export class Stage {
   private buildFans(level: LevelDef, here: boolean): void {
     const m = this.m;
     for (const def of level.fans) {
-      const side = def.side;
-      const root = this.group("fan", this.scene, [def.x, def.y, 0]);
+      // A wind tower is the same fan on its back: it stands on the floor with its mouth up.
+      const up = def.up === true;
+      const side = up ? 1 : def.side;
+      const root = this.group("fan", this.scene, up ? [def.x, def.y - 0.5, 0] : [def.x, def.y, 0]);
+      if (up) root.setLocalEulerAngles(0, 0, 90);
       this.shape("box", root, [-side * 0.12, 0, 0], [0.16, 1.7, 1.7], m.oakDark, [0, 0, 0], true);
       this.shape("cylinder", root, [side * 0.12, 0, 0], [1.46, 0.5, 1.46], m.iron, [0, 0, 90], true);
       this.shape("cylinder", root, [side * 0.4, 0, 0], [1.56, 0.08, 1.56], m.gold, [0, 0, 90], true);
@@ -1666,9 +1669,12 @@ export class Stage {
         return ribbon;
       });
       const motes: pc.Entity[] = [];
-      for (let index = 0; index < (here ? 12 : 0); index += 1) motes.push(this.shape("box", this.scene, [def.x, def.y, 0.6], [0.34, 0.03, 0.03], m.mote));
+      for (let index = 0; index < (here ? 12 : 0); index += 1) motes.push(this.shape("box", this.scene, [def.x, def.y, 0.6], up ? [0.03, 0.34, 0.03] : [0.34, 0.03, 0.03], m.mote));
       let key: pc.Entity | null = null;
-      if (def.pan) {
+      if (def.pan && up) {
+        // A clockwork wind tower: its gold pan is wherever the room has put it.
+        this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+      } else if (def.pan) {
         // A clockwork one: it hangs from the ceiling on two rods, its gold pan is on top of it, and its key is in its back.
         const board = def.x - side * 0.12;
         for (const z of [-0.74, 0.74]) this.shape("box", this.scene, [board, (level.top + def.y + 0.85) / 2, z], [0.07, level.top - def.y - 0.85, 0.07], m.iron, [0, 0, 0], true);
@@ -1679,7 +1685,7 @@ export class Stage {
         this.shape("cylinder", key, [-side * 0.14, 0, 0], [0.09, 0.3, 0.09], m.gold, [0, 0, 90]);
         for (const wing of [-1, 1]) this.shape("cylinder", key, [-side * 0.3, wing * 0.2, 0], [0.4, 0.07, 0.4], m.gold, [0, 0, 90]);
       }
-      if (here) this.blowers.push({ blades, lamps, ribbons, motes, key, x: def.x, y: def.y, side, reach: def.reach, tall: def.tall, turn: 0, k: def.pan ? 0 : 1 });
+      if (here) this.blowers.push({ blades, lamps, ribbons, motes, key, x: def.x, y: def.y, side, reach: def.reach, tall: def.tall, up, turn: 0, k: def.pan ? 0 : 1 });
     }
   }
 
@@ -2407,7 +2413,8 @@ export class Stage {
         const along = (this.clock * (3.2 + (each % 4) * 0.5) + each * 1.37) % fan.reach;
         const up = (((each * 7) % 12) / 11 - 0.5) * 2 * (fan.tall - 0.25);
         mote.enabled = !state.choked && along < fan.reach - 0.3;
-        mote.setLocalPosition(fan.x + fan.side * (0.5 + along), fan.y + up + Math.sin(this.clock * 3 + each) * 0.08, 0.2 + ((each * 5) % 7) * 0.12);
+        if (fan.up) mote.setLocalPosition(fan.x + up + Math.sin(this.clock * 3 + each) * 0.08, fan.y + 0.1 + along, 0.2 + ((each * 5) % 7) * 0.12);
+        else mote.setLocalPosition(fan.x + fan.side * (0.5 + along), fan.y + up + Math.sin(this.clock * 3 + each) * 0.08, 0.2 + ((each * 5) % 7) * 0.12);
       });
     });
 

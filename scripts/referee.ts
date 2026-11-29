@@ -2,7 +2,7 @@
  * The referee's verdict on rooms it has been told nothing about.
  *
  *   npx tsx scripts/referee.ts larder mill        those rooms of the kitchen
- *   npx tsx scripts/referee.ts tower=rocket       every room of another tower
+ *   npx tsx scripts/referee.ts tower=windy        every room of another tower
  */
 import { LEVELS, loadPhysics, type LevelDef } from "../src/sim/kitchen";
 import { referee, report } from "../src/sim/referee";

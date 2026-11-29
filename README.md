@@ -259,23 +259,42 @@ one thing more in them, and nothing else is new:
 Played without a fault the house costs fourteen bales more than its hampers give back, and
 four more buy all four pails.
 
-## Towers (a test)
+## Towers
 
 The kitchen's fifteen rooms are frozen. The question after them was the user's: "A player
 masters the current 15 rooms, does the great egg run a couple of times and they are done. We
 need more drops ... What about new towers with different themes but the same egg ... Can an
-agent play a part in this? Given a set of primitives and a theme?"
+agent play a part in this? Given a set of primitives and a theme?" And, after playing the
+first trial of one: "I would rebrand the slow tower as the windy tower ... Windy can have some
+other features such as a wind tower pointed up. Maybe a weekly theme can have six or seven
+floors plus a great egg run." A dart gun tower is the theme they named next; it is not begun.
 
-The first answer is an experiment, at `?tower=rocket` (and a button on the front card): **the
-Slow Tower**, five rooms made only of the kitchen's parts and drawn in the kitchen's look,
-under one changed law. A tower is a list of rooms and a law (`src/sim/towers.ts`); the law here
-is `gravity: 0.35`, and everything in the room falls by it: him, the straw, the pots. A fall of
-three and a half metres is safe that was one and a quarter; a toaster throws him eleven
-metres; a fan is stronger than a fall. Its rooms: the Long Fall (straw where he drifts to, and
-the gap), the Crosswind (one fan to stop and one to wind), the Toast Rack (up, and over a
-wall), the Trifle (two jellies, and which to stop), and the Empress's Landing (all of it).
-A tower keeps its own stars (`eggscape:tower:<key>:v1`), has no Great Egg Run, and each of its
-rooms brings its own words (`LevelDef.words`).
+**The Windy Tower** is at `?tower=windy` (and a button on the front card): seven rooms, in
+the kitchen's look, and its own Great Egg Run. A tower is a list of rooms, a law and a run
+(`src/sim/towers.ts`). The law here is `gravity: 0.35`, and everything in a room falls by it:
+him, the straw, the pots. That is what makes it windy: a fan's push is the same as in the
+kitchen, and now it is stronger than the fall.
+
+- **A fan on a wall** blows him across the room: one that never stops wants a bale in its
+  mouth, a clockwork one runs for two and a half seconds on a bale.
+- **A wind tower** is the tower's own part (`FanDef.up`): a fan on the floor with its mouth
+  to the ceiling. Its wind is stronger than the fall, so it throws him back up as far as he
+  came down, and he bobs there: safe, going nowhere, with the hook on its way (slowly:
+  `HOVER_IDLE`). It holds him over its mouth (`UPDRAUGHT_HOLD`). A bale on its mouth stops it.
+- Toast goes eleven metres up, and a jelly's throw is a long slow arc.
+
+Its rooms: the Long Fall (straw where he drifts to, and the gap), the Crosswind (one fan to
+stop and one to wind), the Updraught (held up on a wind tower; the wall fan when he is low),
+the Toast Rack (up, and over a wall), the Trifle (two jellies, and which to stop), the Flue
+(the wind comes up through a hole in the floor: a bale in the hole is a lid on it) and the
+Empress's Landing (toast, wind and a jelly at once). The Updraught and the Flue are easy on
+purpose or by accident: each wants one bale. A tower keeps its own stars
+(`eggscape:tower:<key>:v1`), and each of its rooms brings its own words (`LevelDef.words`).
+
+**A tower's Great Egg Run** is the kitchen's with the tower's numbers (`Tower.run`): seven
+eggs and a cart of twelve bales, a hundred a room, and eggs and bales left counted at the
+bottom. It opens when the tower has been got through once. It has no hampers or pails yet,
+and its score cannot be shared: the challenge pages are the kitchen's.
 
 What makes rooms by an agent possible is **the referee** (`src/sim/referee.ts`): a player with
 no script. It is told nothing about a room but its parts. It works out every place a bale
@@ -284,8 +303,9 @@ searches the orders and times of throwing them, and says whether the room can be
 with how few bales, and how wide the moment for each throw is. A throw that works only at one
 instant is reported as a fluke, not an answer. It found the Larder's and the Mill's intended
 four throws and the Pantry's two with no script at all; it got through the Scullery only by a
-fluke, so a room it cannot pass is not proved impossible. Every room of the Slow Tower was
-passed by it before it was kept.
+fluke, so a room it cannot pass is not proved impossible. Every room of the Windy Tower was
+passed by it before it was kept; in the Flue it found a way through with a wall fan and no lid,
+and the room was made again without the fan.
 
 ## Sharing
 
@@ -358,8 +378,8 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
 npx tsx scripts/referee.ts larder mill        # the referee on kitchen rooms (minutes for the hard ones)
-npx tsx scripts/referee.ts tower=rocket       # ... on every room of a tower, or tower=rocket low-wind
-npx tsx scripts/trace.ts rocket low-wind 0.3:3,27 6:3.1,19.5   # one go at a tower room, event by event
+npx tsx scripts/referee.ts tower=windy        # ... on every room of a tower, or tower=windy low-wind
+npx tsx scripts/trace.ts windy low-wind 0.3:3,27 6:3.1,19.5   # one go at a tower room, event by event
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
                                  #   npx tsx scripts/rooms.ts run mill pantry   (the Great Egg Run's rooms)
 npm run build
@@ -374,7 +394,7 @@ src/sim/      rules and physics, headless (Rapier 3D held to one plane, fixed 60
                 kettle, the jellies and the pie, the toaster, the cannon, the treacle, the
                 holes, the hook and the one rule
   pilot.ts      a scripted player for each room, for tests and ?auto
-  towers.ts     other houses: a list of rooms and a law (the Slow Tower, under low gravity)
+  towers.ts     other houses: a list of rooms, a law and a run (the Windy Tower, under low gravity)
   referee.ts    a player with no script: can this room be got through, and how tight is it
 src/render/   PlayCanvas view; reads the sim, never writes it
   stage.ts      the kitchen as a doll's house with its front off

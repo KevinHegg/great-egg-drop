@@ -8,13 +8,25 @@ import { share } from "./share";
 import { beatFrom } from "./share-link";
 
 /**
- * `?tower=rocket` is another house: its own rooms, its own law, and its own stars, kept apart
+ * `?tower=windy` is another house: its own rooms, its own law, and its own stars, kept apart
  * from the kitchen's. The kitchen is the house with no name on the address, and nothing here
  * changes it.
  */
 const tower = TOWERS[new URLSearchParams(location.search).get("tower") ?? ""] ?? null;
 const LEVELS = tower ? tower.levels : KITCHEN;
 const STORAGE_KEY = tower ? `eggscape:tower:${tower.key}:v1` : "eggscape:kitchen:v2";
+/** The Great Egg Run of whichever house this is: its rooms, its eggs, its cart, and what a run of it scores. */
+const RUNS = tower ? tower.levels : RUN_LEVELS;
+const EGGS = tower ? tower.run.eggs : RUN_EGGS;
+const STOCK = tower ? tower.run.stock : RUN_STOCK;
+const tally = (rooms: number, eggs: number, bales: number): number => runScore(rooms, eggs, bales, LEVELS.length);
+try {
+  // The Windy Tower was the Slow Tower for a day: stars won under that name come with it.
+  const old = "eggscape:tower:rocket:v1";
+  if (tower && localStorage.getItem(STORAGE_KEY) === null && localStorage.getItem(old) !== null) localStorage.setItem(STORAGE_KEY, localStorage.getItem(old)!);
+} catch {
+  // A private window: nothing was kept, so there is nothing to bring.
+}
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 interface Saved {
@@ -62,14 +74,14 @@ function load(): Saved {
     const at = Math.floor(Number(raw.eggRun?.room));
     const carry = raw.eggRun?.carry;
     // A golden egg in a nest is an egg more, so there may be more of them than a run starts with.
-    const eggs = Math.min(RUN_EGGS + LEVELS.length, Math.floor(Number(raw.eggRun?.eggs) || 0));
+    const eggs = Math.min(EGGS + LEVELS.length, Math.floor(Number(raw.eggRun?.eggs) || 0));
     const eggRun =
       at >= 0 && at < LEVELS.length && carry && eggs > 0
         ? { room: at, eggs, carry: { cracks: Math.max(0, Math.floor(Number(carry.cracks) || 0)), bales: Math.max(0, Math.floor(Number(carry.bales) || 0)), gilt: Boolean(carry.gilt) } }
         : null;
     // Open to whoever has finished the house, and left open for whoever was already running it
     // before it was kept behind the house.
-    const runOpen = !tower && (Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null);
+    const runOpen = (Boolean(raw.runOpen) || (stars[LEVELS[LEVELS.length - 1]!.key] ?? 0) > 0 || score > 0 || eggRun !== null);
     return { stars, reached, muted: Boolean(raw.muted), score, eggRun, runOpen, dare: dared(raw.dare) };
   } catch {
     return { stars: {}, reached: 0, muted: false, score: 0, eggRun: null, runOpen: false, dare: null };
@@ -102,7 +114,7 @@ if (arrived !== null) {
   history.replaceState(null, "", `${beatFrom(location.pathname) === null ? location.pathname : import.meta.env.BASE_URL}${query ? `?${query}` : ""}`);
 }
 /** `?run` starts the Great Egg Run straight away, and opens it for good: the way in for testing. */
-const single = !tower && new URLSearchParams(location.search).has("run");
+const single = new URLSearchParams(location.search).has("run");
 if (single && !saved.runOpen) {
   saved.runOpen = true;
   save();
@@ -225,8 +237,10 @@ const BRIEF: Record<string, [string, string]> = {
 /** What is said instead, in the Great Egg Run, in a room that has something in it only then. */
 const HAMPER: [string, string] = ["A hamper of straw.", " Get him through it and the 3 bales in it go on your cart"];
 const SIEVE: [string, string] = ["The gilder's sieve.", " A bale on its gold pan gilds him as he goes under. Gilt takes one knock. Still gold on the roost: one more egg"];
+/** The same thing said at the top of a tower's run. */
+const TOWER_RUN_BRIEF: [string, string] = ["The Great Egg Run.", ` ${EGGS} eggs to get down the tower. Cracks stay with an egg, and so does the cart: ${STOCK} bales, and the whole ones come down with him`];
 const RUN_BRIEF: Record<string, [string, string]> = {
-  larder: ["The Great Egg Run.", ` ${RUN_EGGS} eggs to get down the house. Cracks stay with an egg, and so does the cart: ${RUN_STOCK} bales, and the whole ones come down with him`],
+  larder: ["The Great Egg Run.", ` ${EGGS} eggs to get down the house. Cracks stay with an egg, and so does the cart: ${STOCK} bales, and the whole ones come down with him`],
   scullery: HAMPER,
   mill: SIEVE,
   cistern: ["A pail of limewash.", " A bale on its gold pan and it pours: under it, one crack is mended"],
@@ -278,7 +292,7 @@ function drawReady(): void {
   $("ready").hidden = !waiting;
   // A room with a mine in it says so while there is time to look: twice in a sitting, and then no more.
   const brief = $("brief");
-  const said = waiting ? ((run ? RUN_BRIEF[game!.level.key] : undefined) ?? BRIEF[game!.level.key]) : undefined;
+  const said = waiting ? ((run ? (tower && room === 0 ? TOWER_RUN_BRIEF : RUN_BRIEF[game!.level.key]) : undefined) ?? BRIEF[game!.level.key]) : undefined;
   const mine = waiting && game!.level.mines.length > 0 && (told.get("mine") ?? 0) < 2;
   const warn = mine || (said !== undefined && (told.get(briefKey(game!)) ?? 0) < 4);
   if (warn && brief.hidden) {
@@ -298,6 +312,7 @@ function drawReady(): void {
 /** Which of the things said over a waiting room this one is, for counting how often it has been said. */
 function briefKey(current: Game): string {
   const key = current.level.key;
+  if (run && tower && room === 0) return `brief:run:${key}`;
   if (run && RUN_BRIEF[key]) return `brief:run:${RUN_BRIEF[key]![0]}:${key}`;
   return BRIEF[key] ? `brief:${key}` : "mine";
 }
@@ -370,12 +385,12 @@ function drawSound(): void {
 /** Set a room up with him sitting ready in it. With `arrive`, he is seen coming down into it from there. */
 function fresh(index = room, arrive: { x: number; y: number; turn: number } | null = null): void {
   room = Math.min(LEVELS.length - 1, Math.max(0, index));
-  const level = (run ? RUN_LEVELS : LEVELS)[room]!;
+  const level = (run ? RUNS : LEVELS)[room]!;
   game?.dispose();
   game = new Game(level, run?.carry ?? null);
   driver = auto ? scripted(level) : null;
   piloted = false;
-  stage.load(game, run ? RUN_LEVELS : LEVELS, arrive);
+  stage.load(game, run ? RUNS : LEVELS, arrive);
   stage.aim(null);
   pending = null;
   aiming = false;
@@ -466,7 +481,7 @@ function restart(): void {
 function eggRun(standing: { room: number; carry: Carry; eggs?: number } | null = null): void {
   won.length = 0;
   const at = standing?.room ?? 0;
-  run = { carry: toppedUp(standing?.carry ?? { cracks: 0, bales: RUN_STOCK, gilt: false }, RUN_LEVELS[at]!), eggs: standing?.eggs ?? RUN_EGGS };
+  run = { carry: toppedUp(standing?.carry ?? { cracks: 0, bales: STOCK, gilt: false }, RUNS[at]!), eggs: standing?.eggs ?? EGGS };
   saved.eggRun = { room: at, carry: run.carry, eggs: run.eggs };
   save();
   fresh(at);
@@ -492,21 +507,19 @@ function leave(): void {
 function drawTitle(): void {
   const door = $("tower-door");
   if (tower) {
-    // Another house: its own name over the door, no Great Egg Run, and the way back to the kitchen.
-    $("title-eyebrow").textContent = `A test · ${LEVELS.length} rooms · ${tower.law.toLowerCase()}`;
+    // Another house: its own name over the door, its own Great Egg Run, and the way back to the kitchen.
+    $("title-eyebrow").textContent = `${LEVELS.length} rooms of wind`;
     $("title-name").textContent = tower.name;
     $("title-story").textContent = "The same Egg King, and the same straw. A different house.";
-    $("title-how").textContent = `${tower.law} here: him, the straw, everything. A fall takes seconds, a throw goes three times as high, and a fan is stronger than a fall. Tap, and a bale lands there a moment later.`;
+    $("title-how").textContent = tower.how;
     $("title-roost").hidden = true;
     $("go").textContent = "Into the tower";
-    for (const id of ["one", "one-how", "one-shut", "older"]) $(id).hidden = true;
+    $("one-how").innerHTML = `${EGGS} eggs and a cart of straw. <b>${RUN_POINTS.room}</b> a room. At the bottom: <b>${RUN_POINTS.egg}</b> an egg left, <b>${RUN_POINTS.bale}</b> a bale left.`;
+    $("older").hidden = true;
     door.textContent = "Back to the Queen's kitchen";
-    const resume = $("resume");
-    resume.hidden = saved.reached === 0;
-    resume.textContent = `Continue · ${LEVELS[saved.reached]!.name}`;
-    return;
+  } else {
+    door.textContent = "New: the Windy Tower";
   }
-  door.textContent = "A test: the Slow Tower";
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
   one.disabled = !saved.runOpen;
@@ -535,9 +548,9 @@ function descend(): void {
     back = game.salvage;
     // The gold stays with the hen: the egg it earned went into the basket when he got to her.
     const carry = roosted(game.carry).carry;
-    run.carry = toppedUp(carry, RUN_LEVELS[room + 1]!);
+    run.carry = toppedUp(carry, RUNS[room + 1]!);
     made = run.carry.bales - carry.bales;
-    saved.score = Math.max(saved.score, runScore(room + 1, 0, 0));
+    saved.score = Math.max(saved.score, tally(room + 1, 0, 0));
     saved.eggRun = { room: room + 1, carry: run.carry, eggs: run.eggs };
     save();
   }
@@ -1377,7 +1390,7 @@ function showDare(score: number): void {
     go.textContent = "Carry on with my run";
     go.dataset.does = "one";
   } else {
-    $("dare-line").textContent = `${said}: all ${LEVELS.length} rooms as one game, on ${RUN_EGGS} eggs and a cart of straw. ${saved.score > 0 ? `Your best is ${points(saved.score)}.` : "You have not run it yet."}`;
+    $("dare-line").textContent = `${said}: all ${LEVELS.length} rooms as one game, on ${EGGS} eggs and a cart of straw. ${saved.score > 0 ? `Your best is ${points(saved.score)}.` : "You have not run it yet."}`;
     go.textContent = "Start the Great Egg Run";
     go.dataset.does = "one";
   }
@@ -1393,7 +1406,8 @@ let scored: number | null = null;
 function offerScore(score: number | null): void {
   scored = score;
   const button = $("share-score");
-  button.hidden = score === null;
+  // A tower's score has no page of its own to be sent to yet: only the kitchen's can be shared.
+  button.hidden = score === null || tower !== null;
   button.textContent = "Share score";
 }
 
@@ -1427,6 +1441,7 @@ const points = (value: number): string => value.toLocaleString("en");
 const some = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
 /** The part of the scoring nobody can see until the bottom of the house, said where there is time to read it. */
+const HOUSE = tower ? `All ${LEVELS.length} rooms` : "Fifteen rooms";
 const HOW_BOTTOM = `At the bottom of the house: +${RUN_POINTS.egg} for every egg left, +${RUN_POINTS.bale} for every bale on the cart.`;
 const HOW_LOST = `Eggs and bales left over only score at the bottom of the house: ${RUN_POINTS.egg} an egg, ${RUN_POINTS.bale} a bale.`;
 
@@ -1437,7 +1452,7 @@ const HOW_LOST = `Eggs and bales left over only score at the bottom of the house
  */
 function runOver(title: string, line: string, rooms: number, eggs: number, bales: number): void {
   const done = rooms >= LEVELS.length;
-  const score = runScore(rooms, eggs, bales);
+  const score = tally(rooms, eggs, bales);
   const before = saved.score;
   saved.score = Math.max(saved.score, score);
   saved.eggRun = null;
@@ -1501,7 +1516,7 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
     $("result-line").textContent = said.line;
     // What the run is worth as it stands, and what there is still to be had: it is on this card
     // that a player has the time to read it.
-    drawStats([[`${some(room, "room")} got through × ${RUN_POINTS.room}`, points(runScore(room, 0, 0))]], HOW_BOTTOM);
+    drawStats([[`${some(room, "room")} got through × ${RUN_POINTS.room}`, points(tally(room, 0, 0))]], HOW_BOTTOM);
     again.textContent = "Next egg";
     again.dataset.does = "egg";
     other.hidden = true;
@@ -1509,7 +1524,7 @@ function showRunResult(current: Game, standing: { carry: Carry; eggs: number }):
     const eggs = standing.eggs;
     runOver(
       "The whole house",
-      eggs >= RUN_EGGS ? `Fifteen rooms, and ${some(eggs, "egg")} in the basket at the bottom of them. The Empress Hen has counted him three times.` : `Fifteen rooms, with ${some(eggs, "egg")} left in the basket. The Empress Hen has the one that matters.`,
+      eggs >= EGGS ? `${HOUSE}, and ${some(eggs, "egg")} in the basket at the bottom of them. The Empress Hen has counted him three times.` : `${HOUSE}, with ${some(eggs, "egg")} left in the basket. The Empress Hen has the one that matters.`,
       room + 1,
       eggs,
       current.carry.bales,
@@ -1552,7 +1567,7 @@ function showResult(current: Game): void {
     saved.stars[current.level.key] = Math.max(saved.stars[current.level.key] ?? 0, stars);
     if (!last) saved.reached = Math.max(saved.reached, room + 1);
     // Home through the whole house: that is what opens the Great Egg Run.
-    if (last && !saved.runOpen && !tower) {
+    if (last && !saved.runOpen) {
       saved.runOpen = true;
       opened = true;
       drawTitle();
@@ -1567,7 +1582,7 @@ function showResult(current: Game): void {
     const total = LEVELS.reduce((sum, level, index) => sum + (won[index] ?? saved.stars[level.key] ?? 0), 0);
     stats.push(["The whole house", `★ ${total} of ${LEVELS.length * 3}`]);
   }
-  drawStats(stats, opened ? `The Great Egg Run is open. The same ${LEVELS.length} rooms as one game, on ${RUN_EGGS} eggs and a cart of straw, for a score.` : "");
+  drawStats(stats, opened ? `The Great Egg Run is open. The same ${LEVELS.length} rooms as one game, on ${EGGS} eggs and a cart of straw, for a score.` : "");
   // What the two buttons do depends on where he is: on a roost, home, or in pieces.
   const again = $("again");
   const other = $("other");
@@ -1663,11 +1678,13 @@ host.addEventListener("pointercancel", () => {
  * Each is drawn on a square of 32, in the inks the cards are printed in.
  */
 const SIGN: Record<string, string> = {
-  // Three for the rooms of a tower, which have none of the kitchen's furniture to be known by.
+  // Four for the rooms of a tower, which have none of the kitchen's furniture to be known by.
   fall:
     '<path d="M10 3v7M16 2v6M22 3v7" stroke="#8d8a84" stroke-width="1.600" stroke-linecap="round"/><ellipse cx="16" cy="15" rx="4.200" ry="5.400" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/><rect x="6" y="24" width="20" height="5.500" rx="1" fill="#e9ac22" stroke="#7a4e22" stroke-width="1.300"/><path d="M12.500 24v5.500M19.500 24v5.500" stroke="#7a4e22" stroke-width="1.100"/>',
   wind:
     '<circle cx="24" cy="16" r="6.500" fill="#33333a" stroke="#1d1512" stroke-width="1.300"/><path d="M24 16 20 11.500M24 16l5 2.500M24 16l-1.500 5.500" stroke="#e9ac22" stroke-width="2" stroke-linecap="round"/><path d="M3 10h10M2 16h12M4 22h9" stroke="#24439a" stroke-width="1.800" stroke-linecap="round"/>',
+  up:
+    '<rect x="8" y="24" width="16" height="5" rx="1" fill="#33333a" stroke="#1d1512" stroke-width="1.200"/><path d="M9.500 24h13" stroke="#e9ac22" stroke-width="1.600"/><path d="M11 21v-6M16 22v-5M21 21v-6" stroke="#24439a" stroke-width="1.800" stroke-linecap="round"/><ellipse cx="16" cy="8.500" rx="4" ry="5.200" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/>',
   nest:
     '<ellipse cx="16" cy="14" rx="4.600" ry="5.800" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/><path d="M12.500 8.500 13.500 5l2.500 2.500L18.500 5l1 3.500Z" fill="#e9ac22" stroke="#7a4e22" stroke-width="0.900"/><path d="M4 19c2 9 22 9 24 0Z" fill="#e9ac22" stroke="#7a4e22" stroke-width="1.500" stroke-linejoin="round"/><path d="M8 22l5 3M14 21.500l5 4M21 21l3 3" stroke="#7a4e22" stroke-width="1.100" stroke-linecap="round"/>',
   // The cat.
@@ -1808,7 +1825,7 @@ $("go").addEventListener("click", () => {
 });
 $("tower-door").addEventListener("click", () => {
   // One house to the other is a page of its own: each keeps its own stars.
-  location.assign(tower ? location.pathname : `${location.pathname}?tower=rocket`);
+  location.assign(tower ? location.pathname : `${location.pathname}?tower=windy`);
 });
 $("resume").addEventListener("click", () => {
   sound.unlock();
@@ -1936,7 +1953,7 @@ drawSound();
 drawTitle();
 if (single) {
   // For looking at a room as it is in the run: `?run&room=5` is a new run that begins at the fifth room.
-  eggRun(asked >= 1 && asked <= LEVELS.length ? { room: asked - 1, carry: { cracks: 0, bales: RUN_STOCK, gilt: false } } : null);
+  eggRun(asked >= 1 && asked <= LEVELS.length ? { room: asked - 1, carry: { cracks: 0, bales: STOCK, gilt: false } } : null);
 } else if (asked >= 1 && asked <= LEVELS.length) {
   fresh(asked - 1);
   show("run");

@@ -564,11 +564,23 @@ them in passing; they are kept as they were on purpose.
   (`LevelDef.words`: opening line, map line and picture, and what to say when he is fried,
   broken or caught), so `main.ts` needs no table entry for them.
 - `?tower=<key>` plays a tower in place of the kitchen: its own saved stars
-  (`eggscape:tower:<key>:v1`), no Great Egg Run, its own front card. The Slow Tower
-  (`rocket`) is an experiment the user agreed to: five low-gravity rooms from the kitchen's
-  parts, in the kitchen's look, to find out whether rooms made this way are fun.
+  (`eggscape:tower:<key>:v1`), its own front card, and its own Great Egg Run (`Tower.run`:
+  eggs and cart; scored by `runScore` over its own number of rooms; no hampers or pails, and
+  no sharing of its score yet).
+- **The Windy Tower** (`windy`; `rocket` still opens it) was the Slow Tower for a day. The
+  user: "I would rebrand the slow tower as the windy tower ... Windy can have some other
+  features such as a wind tower pointed up. Maybe a weekly theme can have six or seven floors
+  plus a great egg run." So a weekly tower is a theme, six or seven rooms, and a run. The next
+  theme they named is a dart gun tower: not designed, not begun.
+- **A wind tower** (`FanDef.up`) is a part made for this tower, not one of the kitchen's: a
+  fan on the floor that blows up, harder than things fall here (`UPDRAUGHT`), and holds him
+  over its mouth (`UPDRAUGHT_HOLD`). He bobs on it and is safe, and the hook counts that as
+  going nowhere (`HOVER_IDLE`, slower than its other patience). A bale on its mouth stops it;
+  one he comes down on from the top of his bounce bursts, and the wind is back. No kitchen
+  room has one, and a theme's own part should be added the same way: an optional field, off
+  everywhere else.
 - **No room is kept that the referee has not passed.** `src/sim/referee.ts` plays a room with
-  no script: `npx tsx scripts/referee.ts tower=rocket [key]`. It must find the room cannot be
+  no script: `npx tsx scripts/referee.ts tower=windy [key]`. It must find the room cannot be
   got through by doing nothing, can be got through whole, and that every throw of its answer
   has at least `ROOM` (0.75 s) to be made in. Its limits are real: it is a greedy search, and
   it passed the Scullery only by a fluke, so it proves a room possible, never impossible.
@@ -593,8 +605,8 @@ them in passing; they are kept as they were on purpose.
 - Tests: `npm test`; full acceptance: `npm run check`
 - Draw rooms in section with his path through them: `npx tsx scripts/rooms.ts all|run [key ...]`
   writes `rooms.html` (not kept in git)
-- Referee a room: `npx tsx scripts/referee.ts larder mill` or `tower=rocket [key ...]`; trace a
-  tower room: `npx tsx scripts/trace.ts rocket low-wind [every=0.5] [time:x,y ...]`
+- Referee a room: `npx tsx scripts/referee.ts larder mill` or `tower=windy [key ...]`; trace a
+  tower room: `npx tsx scripts/trace.ts windy low-wind [every=0.5] [time:x,y ...]`
 - Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|breakfast|gunroom|stillroom|yard] [wait=seconds] [time:x,y ...]`
   (heights as if the room stood where the Larder does; `wait=` runs the yard's sky before he is let go)
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not

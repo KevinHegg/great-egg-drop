@@ -93,7 +93,7 @@ export function spots(level: LevelDef): Spot[] {
   });
   level.barrels.forEach((each, index) => pan(`chock ${index}`, each.pan));
   level.pies.forEach((each, index) => pan(`pie ${index}`, each.pan));
-  level.fans.forEach((each, index) => (each.pan ? pan(`fan ${index}`, each.pan) : found.push({ what: `fan mouth ${index}`, x: each.x + each.side * 0.5, y: each.y })));
+  level.fans.forEach((each, index) => (each.pan ? pan(`fan ${index}`, each.pan) : found.push({ what: `fan mouth ${index}`, x: each.up ? each.x : each.x + each.side * 0.5, y: each.up ? each.y + 0.4 : each.y })));
   level.cannons.forEach((each, index) => pan(`cannon ${index}`, each.pan));
   level.kegs.forEach((each, index) => pan(`plunger ${index}`, each.pan));
   level.sockets.forEach((each, index) => {

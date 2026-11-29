@@ -39,6 +39,9 @@ export const IDLE = 4;
 export const IDLE_WARN = 1.8;
 export const SEAT_IDLE = 8;
 export const SEAT_WARN = 4.5;
+/** Held up in a wind tower's wind he is going nowhere, however much he bobs: the hook comes, but it is slower still. */
+export const HOVER_IDLE = 12;
+export const HOVER_WARN = 6;
 /** Seconds in a cage before the hook has him out of it. There is no way out of a cage. */
 export const CAGE = 1.5;
 /** Getting nowhere means not having moved this far from where the count began. */
@@ -127,6 +130,12 @@ export const GNAW = 5;
 export const FAN_BLOW = 4.2;
 /** A fan that has to be wound: how long it runs for each bale on its pan. */
 export const FAN_RUN = 2.5;
+/** A wind tower, which blows up: how hard. More than things fall by in a tower where they fall slowly, so that there it lifts him. */
+export const UPDRAUGHT = 7;
+/** How fast it takes the sideways out of whoever is in its wind, a second. */
+export const UPDRAUGHT_HOLD = 1.8;
+/** How tall a wind tower's drum is, under its mouth. */
+export const WIND_TOWER = 0.7;
 /** A toaster: how long after a bale goes in it pops, and how fast it throws whoever is on the bale. */
 export const POP = 3;
 export const POP_TOSS = 8.6;
@@ -514,6 +523,13 @@ export interface FanDef {
    * of wind, and is used up by it. Without one it blows all the time.
    */
   pan?: { x: number; y: number; w: number };
+  /**
+   * A wind tower: it stands on a floor with its mouth to the ceiling, and blows up. `y` is its
+   * mouth, `reach` how high its wind goes and `tall` half how wide; `side` is not looked at. A
+   * bale laid on its mouth stops it, if it is not clockwork. Whoever is held up in its wind is
+   * going nowhere, and the hook knows it.
+   */
+  up?: boolean;
 }
 
 /**
@@ -2752,9 +2768,9 @@ export function nextEgg(top: Carry): Carry {
  * The score of a run that got through `rooms` rooms. Eggs not lost and bales still on the cart
  * count only when the whole house has been got through: until then there is nothing saved.
  */
-export function runScore(rooms: number, eggs: number, bales: number): number {
-  const through = Math.min(LEVELS.length, Math.max(0, rooms));
-  return through * RUN_POINTS.room + (through === LEVELS.length ? eggs * RUN_POINTS.egg + bales * RUN_POINTS.bale : 0);
+export function runScore(rooms: number, eggs: number, bales: number, house = LEVELS.length): number {
+  const through = Math.min(house, Math.max(0, rooms));
+  return through * RUN_POINTS.room + (through === house ? eggs * RUN_POINTS.egg + bales * RUN_POINTS.bale : 0);
 }
 
 export const RUN_LEVELS: LevelDef[] = LEVELS.map((level, index) => {
@@ -3072,6 +3088,8 @@ export class Game {
   private readonly weights = new Set<number>();
   private readonly cushions = new Set<number>();
   private inSeat = false;
+  /** In a wind tower's wind, with it blowing. */
+  private aloft = false;
   /** Seconds he has been in a cage. */
   private snared = 0;
   private flungAt = -1;
@@ -3370,7 +3388,11 @@ export class Game {
     }
     for (const def of level.gloves) this.fists.push({ def, readyAt: 0, hitAt: -1, told: true });
     for (const def of level.traps) this.decoys.push({ def, sprungAt: -1, by: null, inside: 0 });
-    for (const def of level.fans) this.blowers.push({ def, choked: def.pan !== undefined, pan: def.pan ? this.plate(def.pan) : null, until: -1, load: null });
+    for (const def of level.fans) {
+      // A wind tower is a drum on the floor: something to land on, and to lay a bale on.
+      if (def.up) this.world.createCollider(RAPIER.ColliderDesc.cuboid(0.78, WIND_TOWER / 2, 0.9).setTranslation(def.x, def.y - WIND_TOWER / 2, 0).setFriction(0.8).setRestitution(0), ground);
+      this.blowers.push({ def, choked: def.pan !== undefined, pan: def.pan ? this.plate(def.pan) : null, until: -1, load: null });
+    }
     for (const def of level.toasters) {
       // Its floor is the wires, and its two walls are iron.
       const wall = 0.2;
@@ -3770,8 +3792,8 @@ export class Game {
   get hook(): number {
     if (this.phase === "caught") return 1;
     if (this.phase !== "run") return 0;
-    const patience = (this.waiting ? SEAT_IDLE : IDLE) * this.slow;
-    const warn = (this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow;
+    const patience = (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.slow;
+    const warn = (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow;
     return Math.max(0, Math.min(1, Math.max((this.idle - warn) / (patience - warn), this.snared / CAGE)));
   }
 
@@ -4665,6 +4687,7 @@ export class Game {
 
   /** Whether something at this place is in the mouth of this fan. */
   private mouthed(def: FanDef, at: { x: number; y: number }): boolean {
+    if (def.up) return Math.abs(at.x - def.x) < 0.7 && at.y > def.y - 0.1 && at.y < def.y + 1.1;
     const out = (at.x - def.x) * def.side;
     return out > -0.2 && out < BALE_W + 0.2 && Math.abs(at.y - def.y) < 0.75;
   }
@@ -4672,6 +4695,7 @@ export class Game {
   /** A fan blows across the room, and he goes with it while he is in its wind. A bale in its mouth stops it. */
   private blow(): void {
     const p = this.eggBody.translation();
+    this.aloft = false;
     for (const fan of this.blowers) {
       const def = fan.def;
       let choked: boolean;
@@ -4697,6 +4721,16 @@ export class Game {
         this.events.push({ type: "fan", on: !choked, wound: fan.pan !== null, x: def.x, y: def.y });
       }
       if (choked || this.phase !== "run") continue;
+      if (def.up) {
+        if (Math.abs(p.x - def.x) > def.tall || p.y < def.y) continue;
+        // Over its mouth he is its to hold up, as far above its wind as it has thrown him.
+        this.aloft = true;
+        if (p.y > def.y + def.reach) continue;
+        const rising = this.eggBody.linvel();
+        // It holds him over its mouth: what he had of going sideways is soon gone, unless something keeps blowing him.
+        this.eggBody.setLinvel({ x: rising.x * (1 - UPDRAUGHT_HOLD * STEP), y: rising.y + UPDRAUGHT * STEP, z: 0 }, true);
+        continue;
+      }
       const out = (p.x - def.x) * def.side;
       if (out < 0 || out > def.reach || Math.abs(p.y - def.y) > def.tall) continue;
       const v = this.eggBody.linvel();
@@ -5375,15 +5409,16 @@ export class Game {
       this.hoists.some((hoist) => hoist.aboard) ||
       this.guns.some((gun) => this.bored(gun)) ||
       this.casks.some((cask) => p.x > cask.def.bucket.x0 && p.x < cask.def.bucket.x1 && p.y > cask.def.bucket.y0 && p.y < cask.def.bucket.y1);
-    const still = !carried && Math.hypot(p.x - this.anchor.x, p.y - this.anchor.y) < STILL;
+    // Bobbing in a wind tower's wind is not getting anywhere: only going sideways out of it is.
+    const still = !carried && (this.aloft ? Math.abs(p.x - this.anchor.x) < STILL : Math.hypot(p.x - this.anchor.x, p.y - this.anchor.y) < STILL);
     if (!still) this.anchor = { x: p.x, y: p.y };
     this.idle = still ? this.idle + STEP : 0;
     if (!still) this.warned = false;
-    if (this.idle >= (this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow && !this.warned) {
+    if (this.idle >= (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow && !this.warned) {
       this.warned = true;
       this.events.push({ type: "warn" });
     }
-    if (this.idle >= (this.waiting ? SEAT_IDLE : IDLE) * this.slow) {
+    if (this.idle >= (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.slow) {
       this.phase = "caught";
       this.events.push({ type: "caught" });
     }
