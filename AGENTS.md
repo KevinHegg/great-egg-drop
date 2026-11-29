@@ -578,9 +578,34 @@ them in passing; they are kept as they were on purpose.
   (or that starts a clock when it is used), and a different way of losing him for each throw
   left out. Then the Long Fall (straw two deep under a long fall), the Crosswind (two gusts
   up a hill) and the Toast Rack (toast, wind, toast, wind) were made again too.
-- **The dart gun tower** is the next theme the user named. Asked what a dart gun does, they
-  chose two things: it shoots the egg along, and it pops things in his way. Not designed, not
-  begun, and not to be built until they ask.
+- **The Dart Gun Tower** (`darts`) is the second tower, six rooms and a run of six eggs,
+  under the kitchen's own gravity. Asked what a dart gun does, the user chose two things: it
+  shoots the egg along, and it pops things in his way. Asked whether to build it or harden
+  three Windy rooms first: "Do all four." Its parts are `LevelDef.darts` and
+  `LevelDef.balloons`, off everywhere else; the rules are in `shoot()` and listed in the
+  README. `TOWER_DOORS` is the order of the doors on the front card, newest first.
+- Things learnt making the dart rooms, which hold for any more of them:
+  - A dart is stopped by **any** solid in its line: a gold pan's plate, a kerb, the end of a
+    slab. Keep pans off every line. With him on its nose the dart is 0.3 wide once it has
+    carried him 0.9 m (`DART_CLEAR`), so the far rim of a cup he is shot out of is the low one.
+  - He is picked up only at under 4 m/s (`DART_CATCH`). Without that, every room had a
+    one-bale answer: a dart timed to meet him as he fell from the hatch.
+  - A ride that ends at a wall must end badly, or the stop is not needed. Look at what is
+    under the place the dart stops with no bale there: a bare bracket that rolls him off its
+    end into the next cup is a way through.
+  - A riding dart pops balloons a metre from its line (`r + EGG.blunt`), an empty one only
+    those it nearly touches. A balloon whose bale must not come down for a ride is hung clear
+    of it on a long string (`BalloonDef.drop`).
+  - A thrown bale whose place is taken comes in on top (`lifted`): a pan needs 0.15 m clear
+    of a wall or a pillar on each side, or the bale for it arrives late from the ceiling.
+  - A gun is drawn forward of the straw (`POPGUN_Z`), and needs 1.4 m behind its muzzle to
+    be seen whole: put it on a chest, or on a wall with its muzzle a metre out.
+  - Places he waits: a pocket at the foot of straw against a chest; a straw cup; the top of a
+    balloon in a chimney; or the last metre of a mat that ends over a pan, with a gun past
+    the end pointing back up it, which gives a window of about three seconds.
+- The dart rooms stand on `tests/darts.test.ts`, `scripts/windows.ts <key> "..."` (any
+  tower's room) and `scripts/cheap.ts darts <key>`, not on the referee, which has not been
+  run on them.
 - **A wind tower** (`FanDef.up`) is a part made for this tower, not one of the kitchen's: a
   fan on the floor that blows up, harder than things fall here (`UPDRAUGHT`), and holds him
   over its mouth (`UPDRAUGHT_HOLD`). He bobs on it and is safe, and the hook counts that as

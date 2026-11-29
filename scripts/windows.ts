@@ -12,8 +12,9 @@ import { loadPhysics } from "../src/sim/kitchen";
 import { play } from "../src/sim/referee";
 import { TOWERS } from "../src/sim/towers";
 await loadPhysics();
-const T = TOWERS.windy!;
 const [key, ...rows] = process.argv.slice(2);
+// Whichever tower the room is in.
+const T = Object.values(TOWERS).find((each) => each.levels.some((room) => room.key === key))!;
 const level = T.levels.find((each) => each.key === key)!;
 const down = T.levels[0]!.top - level.top;
 // Each row: "x,y@t|x,y@t|...;vary=i;from;to" : the throws, which one to slide, and over what times. A time of "+d" is d after the varied one.

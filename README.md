@@ -270,7 +270,9 @@ other features such as a wind tower pointed up. Maybe a weekly theme can have si
 floors plus a great egg run." And of the seven rooms as first made: "The new rooms for the
 most part are too simple and boring. Too easy to solve." A dart gun tower is the theme they
 named next: asked what a dart gun does, they chose "it shoots the egg along" and "it pops
-things in his way". It is not designed or begun.
+things in his way". Asked whether to build it or first harden the Long Fall, the Crosswind
+and the Toast Rack, they said: "Do all four." Both are done, and both towers have a door on
+the front card.
 
 **The Windy Tower** is at `?tower=windy` (and a button on the front card): seven rooms, in
 the kitchen's look, and its own Great Egg Run. A tower is a list of rooms, a law and a run
@@ -355,6 +357,47 @@ of times, and found no way through with one bale or with two. The tests now ask 
 room of the tower what the referee asks: each throw of its answer, made three eighths of a
 second early or late, still gets him home whole.
 
+### The Dart Gun Tower
+
+`?tower=darts`: six rooms and a Great Egg Run of six eggs, under the kitchen's own gravity.
+Its part is the **dart gun** (`LevelDef.darts`), and what it pops, the **balloon**
+(`LevelDef.balloons`). No kitchen room and no Windy room has either. The rules, all in
+`shoot()` in `src/sim/kitchen.ts`:
+
+- A bale that comes down on a gun's gold pan fires it, and is gone. A gun fires as often as
+  there is a bale for its pan. A cord is drawn from each pan to its own gun.
+- A dart goes straight, at 13 m/s, until the first wall, floor, bale or other solid thing.
+  It pops every balloon it passes. A balloon that was holding a bale lets it go, and it falls
+  as a bale: into a gap as a bridge, on to a bracket as a stop, or on to another gun's pan,
+  which fires that gun.
+- A dart that passes within reach of him picks him up and carries him on its nose: but only
+  from where he sits or wallows. One that meets him falling (faster than `DART_CATCH`, 4 m/s)
+  goes by. It lets him go where it stops, with no speed, and he falls from there.
+- A balloon is soft, and he can sit on one. While he does, or while he is in front of a gun,
+  the hook is as slow as it is on a see-saw's seat (8 s); when the balloon under him is
+  popped its count starts afresh.
+
+The rooms, and what each asks for:
+
+| Room | The idea | Throws |
+| --- | --- | --- |
+| The Popgun | A dart takes him with it, and a bale on a bracket stops it over the roost | 2 |
+| The Balloon Seller | One dart, fired before he is off the shelf, drops two bridges; fired again, the same gun takes him to the roost | 2 |
+| Pass the Parcel | A bale stops the first dart over a cup; a second gun takes him out of the cup to the roost | 3 |
+| One Thing After Another | One bale: the top gun's dart drops a stop on the bracket and a bale on the lower gun's pan, timed for the last of the straw | 1 |
+| The High Chair | He sits on a balloon stuck in a chimney: pop it from under him, then the right one of two guns | 2 |
+| The Birthday Party | Bracket by hand, the top gun timed, and the gun beside the cup | 3 |
+
+These six stand on the long way, not on the referee: their answers are in
+`tests/darts.test.ts` (left alone he is lost, the throws get him home whole, each is needed,
+each can be made three eighths of a second early or late), `scripts/windows.ts` shows every
+timed throw has 3.5 s or more, and `scripts/cheap.ts` finds no way through any of them with
+fewer bales than the answer. Three cheap ways it did find were built out: a dart catching
+him in mid-air (the reason for `DART_CATCH`), the lower gun of One Thing After Another fired
+by hand (its ride popped the stop's balloon for itself: that balloon is now on a long
+string, clear of it), and a bare bracket that rolled him into the cup (it now falls to the
+wall). Nobody has played them yet.
+
 ## Sharing
 
 What is shared is a link, and nothing else. A phone's messages show a link as one card: the
@@ -429,6 +472,7 @@ npx tsx scripts/referee.ts larder mill        # the referee on kitchen rooms (mi
 npx tsx scripts/referee.ts tower=windy        # ... on every room of a tower, or tower=windy low-wind
 npx tsx scripts/trace.ts windy low-wind 0.3:3,27 6:3.1,19.5   # one go at a tower room, event by event
 npx tsx scripts/cheap.ts windy low-flue       # is there a way through a tower room with one bale, or two
+npx tsx scripts/windows.ts toy-after "3.2,26@4.5;0;0;9"   # how wide is the moment for a throw (any tower's room)
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
                                  #   npx tsx scripts/rooms.ts run mill pantry   (the Great Egg Run's rooms)
 npm run build
@@ -443,7 +487,7 @@ src/sim/      rules and physics, headless (Rapier 3D held to one plane, fixed 60
                 kettle, the jellies and the pie, the toaster, the cannon, the treacle, the
                 holes, the hook and the one rule
   pilot.ts      a scripted player for each room, for tests and ?auto
-  towers.ts     other houses: a list of rooms, a law and a run (the Windy Tower, under low gravity)
+  towers.ts     other houses: a list of rooms, a law and a run (the Windy Tower, under low gravity; the Dart Gun Tower)
   referee.ts    a player with no script: can this room be got through, and how tight is it
 src/render/   PlayCanvas view; reads the sim, never writes it
   stage.ts      the kitchen as a doll's house with its front off

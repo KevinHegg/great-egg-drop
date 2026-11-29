@@ -1,4 +1,4 @@
-import { BALE_H, FLOOR, G, STOREY, WIND_TOWER, box, breach, lowered, slab, type Block, type LevelDef } from "./kitchen";
+import { BALE_H, BALE_W, BALLOON_DROP, FLOOR, G, STOREY, WIND_TOWER, box, breach, lowered, slab, type Block, type LevelDef } from "./kitchen";
 
 /**
  * Towers other than the Queen's kitchen. A tower is the same egg and the same straw under
@@ -14,6 +14,8 @@ export interface Tower {
   /** Its law, as the player is told it; and the few lines on its front card that say how it is played. */
   law: string;
   how: string;
+  /** What its rooms are rooms of, for the line over its name. */
+  of: string;
   levels: LevelDef[];
   /** Its Great Egg Run: how many eggs there are to get down it, and the straw on the cart at the top. */
   run: { eggs: number; stock: number };
@@ -548,6 +550,7 @@ const FLUE = room({
 const WINDY: Tower = {
   key: "windy",
   name: "The Windy Tower",
+  of: "wind",
   law: "The wind is stronger than the fall",
   how: "Things fall slowly in this house, so the wind is stronger than the fall. A fan on a wall blows him across the room. A wind tower on the floor holds him up in the air. Tap, and a bale lands there a moment later.",
   levels: [LONG_FALL, CROSSWIND, UPDRAUGHT_ROOM, TOAST_RACK, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
@@ -555,4 +558,418 @@ const WINDY: Tower = {
 };
 
 /** By the name on the address: `rocket` is what this one was called while it was the Slow Tower. */
-export const TOWERS: Record<string, Tower> = { windy: WINDY, rocket: WINDY };
+// ================================================================ The Dart Gun Tower
+
+/** A room of the Dart Gun Tower: things fall here as they do in the kitchen. */
+function nursery(parts: Parts): LevelDef {
+  const { gravity: _slow, ...rest } = room(parts);
+  return rest;
+}
+
+const UP = Math.PI / 4;
+
+// ---------------------------------------------------------------- 1. The Popgun
+
+/** The toy chest in the corner, which the gun lies on: he fetches up against the side of it. */
+const CHEST = { x: -2.9, top: 16.25 };
+/** The straw he comes down on from the hatch, which falls to the chest: and the foot of it is in front of the gun. */
+const popAt = (x: number): number => 15.2 + 0.36 * (x - CHEST.x);
+/** The wall between him and the roost. */
+const SCREEN_WALL = { x0: -0.6, x1: -0.2, top: 17 };
+/** The gun on the chest, which points up and over the wall; its gold pan is on the wall over it. */
+const POPGUN = { x: CHEST.x + 0.33, y: 15.71, aim: UP, pan: { x: -3.2, y: 17.8, w: 1.2 } };
+/** Where the dart is if it gets this far along: a point on its line, by how far across the room it is. */
+const popLine = (x: number): number => POPGUN.y + (x - POPGUN.x);
+/** The bracket beyond the wall, over the roost: a bale on it is in the dart's way. */
+const STOP = { x: 2 };
+const STOP_Y = popLine(STOP.x - BALE_W / 2);
+/** The pan under the far wall, where the dart ends up if nothing stops it. */
+const FAR_PAN = { x: 3.35, y: 16.2, w: 1.3, pan: 15 };
+
+/**
+ * The first room: what a dart gun does. He comes down in straw and wallows down it to the
+ * toy chest, in front of the gun. A bale on its gold pan fires it, and the dart takes him with it: up,
+ * over the wall, through the balloons, and on to the far wall, where it lets him go over a
+ * pan. A dart stops at straw: a bale on the bracket over the roost is in its way, and it lets
+ * him go there.
+ */
+const POPGUN_ROOM = nursery({
+  key: "toy-pop",
+  name: "The Popgun",
+  start: { x: -1.6, y: 30.2 },
+  shove: 0,
+  bales: 3,
+  spare: 1,
+  blocks: [
+    box(-4, FLOOR, CHEST.x, CHEST.top, "wood"),
+    slab(CHEST.x, popAt(CHEST.x), SCREEN_WALL.x0, popAt(SCREEN_WALL.x0), 0.4, "bed", true),
+    box(SCREEN_WALL.x0, FLOOR, SCREEN_WALL.x1, SCREEN_WALL.top, "stone"),
+    // The bracket stops short of the bale's near end: the dart is to meet straw, and not iron.
+    box(STOP.x - BALE_W / 2 + 0.35, STOP_Y - BALE_H / 2 - 0.16, STOP.x + BALE_W / 2, STOP_Y - BALE_H / 2, "iron"),
+    // The roost, between the wall and the pan.
+    box(SCREEN_WALL.x1, FLOOR, 2.4, FLOOR + 0.5, "nest", true),
+    box(2.4, FLOOR, 2.7, FLOOR + 1, "nest", true),
+    box(SCREEN_WALL.x1, FLOOR + 0.5, SCREEN_WALL.x1 + 0.3, FLOOR + 3, "nest", true),
+  ],
+  mats: [{ x0: SCREEN_WALL.x0, y0: popAt(SCREEN_WALL.x0), x1: CHEST.x, y1: popAt(CHEST.x), crawl: 1.2 }],
+  darts: [POPGUN],
+  balloons: [
+    { x: 0.2, y: popLine(0.2) + 0.2, r: 0.55 },
+    { x: 0.9, y: popLine(0.9) - 0.3, r: 0.5 },
+  ],
+  pits: [{ x: FAR_PAN.x, y: FAR_PAN.y, w: FAR_PAN.w, pan: FAR_PAN.pan, hung: true }],
+  sockets: [
+    { x: POPGUN.pan.x, y0: POPGUN.pan.y - 0.6, y1: POPGUN.pan.y + 1.4, reach: 1, seat: { y: POPGUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: STOP.x, y0: STOP_Y - 1, y1: STOP_Y + 1.4, reach: 1.1, seat: { y: STOP_Y + 0.03, turn: 0 } },
+  ],
+  nest: { x0: SCREEN_WALL.x1 + 0.3, x1: 2.4, y0: FLOOR + 0.4, y1: FLOOR + 1.9 },
+  words: {
+    opening: "A bale on the gold pan fires the dart gun, and the dart takes him with it",
+    map: "A dart gun, and a wall",
+    sign: "dart",
+    fried: "A dart goes straight until something stops it, and lets him go there. Straw stops it: a bale on the bracket over the roost.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "He is waiting in front of the gun. A bale on its gold pan.",
+  },
+});
+
+// ---------------------------------------------------------------- 2. The Balloon Seller
+
+/** The straw shelf under the hatch, which falls to the right and stops short of the middle of the room. */
+const stallAt = (x: number): number => 27.5 - 0.13 * (x + 4);
+const STALL_END = 0.4;
+/** The floor: straw from the right wall, which falls to the toy chest, with two gaps in it over two pans. */
+const sellAt = (x: number): number => 15.2 + 0.3 * (x - CHEST.x);
+const SELL_GUN = { x: CHEST.x + 0.33, y: 15.71, aim: UP, pan: { x: -3.2, y: 17.8, w: 1.2 } };
+const sellLine = (x: number): number => SELL_GUN.y + (x - SELL_GUN.x);
+const FAR_GAP = breach(sellAt, 0.3, 0.6);
+const NEAR_GAP = breach(sellAt, 0.3, -1.2);
+/** The roost, on a shelf on the far wall, where the dart ends up: its floor is this high. */
+const PERCH = { x0: 2.5, y: 19 };
+
+/**
+ * The second room: a dart pops what is in its way, and a balloon lets go of what it is
+ * holding. Two bales hang from two balloons over the two gaps in the floor, and the gun's
+ * line is through both. Fired before he gets to them, while he is still wallowing along the
+ * shelf at the top, it puts both bridges down with one bale. Fired again when he is in front
+ * of it, it takes him up the same line to the roost.
+ */
+const BALLOON_ROOM = nursery({
+  key: "toy-balloon",
+  name: "The Balloon Seller",
+  start: { x: -3.2, y: 30.2 },
+  shove: 0,
+  bales: 3,
+  spare: 1,
+  blocks: [
+    slab(-4, stallAt(-4), STALL_END, stallAt(STALL_END), 0.3, "bed", true),
+    box(-4, FLOOR, CHEST.x, CHEST.top, "wood"),
+    slab(CHEST.x, sellAt(CHEST.x), NEAR_GAP.low, sellAt(NEAR_GAP.low), 0.4, "bed", true),
+    ...NEAR_GAP.blocks,
+    slab(NEAR_GAP.high, sellAt(NEAR_GAP.high), FAR_GAP.low, sellAt(FAR_GAP.low), 0.4, "bed", true),
+    ...FAR_GAP.blocks,
+    slab(FAR_GAP.high, sellAt(FAR_GAP.high), 4, sellAt(4), 0.4, "bed", true),
+    // The roost on its shelf: the dart comes in over the kerb and stops in the straw at the back.
+    box(PERCH.x0, PERCH.y - 0.2, 4, PERCH.y, "wood"),
+    box(PERCH.x0, PERCH.y, 4, PERCH.y + 0.5, "nest", true),
+    box(PERCH.x0, PERCH.y + 0.5, PERCH.x0 + 0.3, PERCH.y + 1, "nest", true),
+    box(3.7, PERCH.y + 0.5, 4, PERCH.y + 3.8, "nest", true),
+  ],
+  mats: [
+    { x0: -4, y0: stallAt(-4), x1: STALL_END, y1: stallAt(STALL_END), crawl: 0.6 },
+    { x0: 4, y0: sellAt(4), x1: CHEST.x, y1: sellAt(CHEST.x), crawl: 0.9 },
+  ],
+  darts: [SELL_GUN],
+  balloons: [
+    { x: -1.2, y: sellLine(-1.2) + 0.45, r: 0.5, bale: true, tilt: Math.atan(0.3) },
+    { x: 0.6, y: sellLine(0.6) + 0.3, r: 0.5, bale: true, tilt: Math.atan(0.3) },
+    // Two more for the look of the thing, where he does not come down.
+    { x: -0.3, y: sellLine(-0.3) - 0.3, r: 0.42 },
+    { x: 3, y: sellLine(3) + 0.3, r: 0.42 },
+  ],
+  pits: [NEAR_GAP.pit, FAR_GAP.pit],
+  sockets: [
+    { x: SELL_GUN.pan.x, y0: SELL_GUN.pan.y - 0.6, y1: SELL_GUN.pan.y + 1.4, reach: 1, seat: { y: SELL_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    NEAR_GAP.socket,
+    FAR_GAP.socket,
+  ],
+  nest: { x0: PERCH.x0 + 0.3, x1: 3.7, y0: PERCH.y + 0.4, y1: PERCH.y + 1.9 },
+  words: {
+    opening: "A dart pops a balloon, and a balloon lets go of what it was holding",
+    map: "Two balloons, each with a bale",
+    sign: "balloon",
+    fried: "The bales for those gaps are hanging over them. One dart, before he gets there, lets both of them go.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "He is waiting in front of the gun. It fires as often as there is a bale for its pan.",
+  },
+});
+
+// ---------------------------------------------------------------- 3. Pass the Parcel
+
+/** A wider chest, with the roost on top of it; and the straw he comes down on, which falls to it. */
+const PARCEL_CHEST = { x: -2.2, top: 16.25 };
+const passAt = (x: number): number => 15.2 + 0.36 * (x - PARCEL_CHEST.x);
+/** The first gun, on the chest, which points up and to the right; its pan is on the wall over the roost. */
+const PASS_GUN = { x: PARCEL_CHEST.x + 0.33, y: 15.71, aim: UP, pan: { x: -3.2, y: 20.2, w: 1.2 } };
+const passLine = (x: number): number => PASS_GUN.y + (x - PASS_GUN.x);
+/** The pillar in the middle, and the straw cup on top of it. */
+const CUP = { x0: 0.1, x1: 1.7, floor: 16.75, rim: 17.2 };
+/** The bracket beyond the cup: a bale on it stops the first dart over the cup. */
+const PASS_STOP = { x: 2.05, y: passLine(1.4) };
+/** The second gun, on the far wall, which points back across the room, a little over the cup; its pan is on the floor under it. */
+const BACK_GUN = { x: 2.6, y: 17.5, aim: Math.PI, pan: { x: 2.9, y: 15.6, w: 1.2 } };
+
+/**
+ * The third room: one gun hands him to another. The first takes him up and to the right, and
+ * a bale on the bracket stops it over the cup on the pillar. The second gun is on the far
+ * wall, and its line is across the cup: it takes him back the way he came, over the straw he
+ * started on, to the roost on the chest. Without the bale the first dart goes on to the wall,
+ * and lets him go over a pan.
+ */
+const PARCEL_ROOM = nursery({
+  key: "toy-parcel",
+  name: "Pass the Parcel",
+  start: { x: -1.1, y: 30.2 },
+  shove: 0,
+  bales: 4,
+  spare: 1,
+  blocks: [
+    box(-4, FLOOR, PARCEL_CHEST.x, PARCEL_CHEST.top, "wood"),
+    slab(PARCEL_CHEST.x, passAt(PARCEL_CHEST.x), CUP.x0, passAt(CUP.x0), 0.4, "bed", true),
+    // The roost on the chest.
+    box(-4, PARCEL_CHEST.top, PARCEL_CHEST.x, PARCEL_CHEST.top + 0.4, "nest", true),
+    box(PARCEL_CHEST.x - 0.3, PARCEL_CHEST.top + 0.4, PARCEL_CHEST.x, PARCEL_CHEST.top + 0.75, "nest", true),
+    box(-4, PARCEL_CHEST.top + 0.4, -3.7, PARCEL_CHEST.top + 3.2, "nest", true),
+    // The pillar, and the cup.
+    box(CUP.x0, FLOOR, CUP.x1, CUP.floor - 0.4, "stone"),
+    box(CUP.x0, CUP.floor - 0.4, CUP.x1, CUP.floor, "bed", true),
+    // The near rim is the lower: the second dart goes out over it with him on its nose.
+    box(CUP.x0, CUP.floor, CUP.x0 + 0.2, CUP.floor + 0.2, "bed", true),
+    box(CUP.x1 - 0.2, CUP.floor, CUP.x1, CUP.rim, "bed", true),
+    box(PASS_STOP.x - BALE_W / 2 + 0.35, PASS_STOP.y - BALE_H / 2 - 0.16, PASS_STOP.x + BALE_W / 2, PASS_STOP.y - BALE_H / 2, "iron"),
+  ],
+  mats: [{ x0: CUP.x0, y0: passAt(CUP.x0), x1: PARCEL_CHEST.x, y1: passAt(PARCEL_CHEST.x), crawl: 1.2 }],
+  darts: [PASS_GUN, BACK_GUN],
+  balloons: [
+    { x: -0.2, y: 17.55, r: 0.4 },
+    { x: -2, y: 17.7, r: 0.4 },
+    { x: 2.9, y: passLine(2.9) - 0.1, r: 0.4 },
+  ],
+  pits: [{ x: 3.45, y: 20.4, w: 1, pan: 19.7, hung: true }],
+  sockets: [
+    { x: PASS_GUN.pan.x, y0: PASS_GUN.pan.y - 0.6, y1: PASS_GUN.pan.y + 1.4, reach: 1, seat: { y: PASS_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: BACK_GUN.pan.x, y0: BACK_GUN.pan.y - 0.6, y1: BACK_GUN.pan.y + 1.4, reach: 1, seat: { y: BACK_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: PASS_STOP.x, y0: PASS_STOP.y - 1, y1: PASS_STOP.y + 1.4, reach: 1.1, seat: { y: PASS_STOP.y + 0.03, turn: 0 } },
+  ],
+  nest: { x0: -3.7, x1: PARCEL_CHEST.x - 0.3, y0: PARCEL_CHEST.top + 0.3, y1: PARCEL_CHEST.top + 1.9 },
+  words: {
+    opening: "Two guns. The second one is pointing at the cup on the pillar",
+    map: "One gun hands him to the next",
+    sign: "dart",
+    fried: "The first dart went on to the wall with him. A bale on the bracket stops it over the cup.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "He stopped, and the hook came down. Each gun wants a bale of its own on its gold pan.",
+  },
+});
+
+// ---------------------------------------------------------------- 4. One Thing After Another
+
+/** The straw he comes down on, which falls to the right and stops over a pan. */
+const afterAt = (x: number): number => 18 - 0.3 * (x + 1.2);
+const AFTER = { x0: -1.2, lip: 2.3 };
+/** The gun past the end of it, which points back up over the straw; its pan is out in the room, high up. */
+const AFTER_GUN = { x: AFTER.lip + 0.2, y: afterAt(AFTER.lip) + 0.1, aim: Math.PI - UP, pan: { x: 1.4, y: 21.6, w: 1.2 } };
+const afterLine = (x: number): number => AFTER_GUN.y + (AFTER_GUN.x - x);
+/** The bracket on the far wall, where that gun's dart is to be stopped: over the roost. */
+const AFTER_STOP = { x: -3.2, y: afterLine(-3.2 + BALE_W / 2) };
+/** The gun at the top, which points straight across; its pan is over it. */
+const TOP_GUN = { x: 2.5, y: 24, aim: Math.PI, pan: { x: 3.2, y: 25.6, w: 1.2 } };
+const AFTER_ROOST = roost(-1, 2.6);
+
+/**
+ * The fourth room: one bale, and everything goes off. The gun at the top fires across two
+ * balloons. The bale under one comes down on the bracket; the bale under the other comes
+ * down on the lower gun's pan, and fires it. That gun's line is back up over the straw he is
+ * wallowing down, and it reaches him only on the last of it, before the pan: so the bale for
+ * the top gun is thrown as he comes to the end, and not before.
+ */
+const AFTER_ROOM = nursery({
+  key: "toy-after",
+  name: "One Thing After Another",
+  start: { x: -0.6, y: 30.2 },
+  shove: 0,
+  bales: 2,
+  spare: 1,
+  blocks: [
+    slab(AFTER.x0, afterAt(AFTER.x0), AFTER.lip, afterAt(AFTER.lip), 0.4, "bed", true),
+    // The bracket falls a little to the wall: left on it with no bale, he rolls into the corner and not off the end.
+    slab(-4, AFTER_STOP.y - BALE_H / 2 - 0.16, AFTER_STOP.x + BALE_W / 2 - 0.35, AFTER_STOP.y - BALE_H / 2, 0.16, "iron"),
+    ...AFTER_ROOST.blocks,
+  ],
+  mats: [{ x0: AFTER.x0, y0: afterAt(AFTER.x0), x1: AFTER.lip, y1: afterAt(AFTER.lip), crawl: 0.5 }],
+  darts: [AFTER_GUN, TOP_GUN],
+  balloons: [
+    { x: AFTER_GUN.pan.x, y: AFTER_GUN.pan.y + 0.03 + BALE_H / 2 + 0.8 + BALLOON_DROP + 0.5, r: 0.5, bale: true },
+    // This one is on a long string: the balloon is clear of the lower gun's dart, with him on it or not, and only the top gun pops it.
+    { x: AFTER_STOP.x, y: 24.4, r: 0.5, bale: true, drop: 24.4 - 0.5 - (AFTER_STOP.y + 0.18) },
+    { x: 0.4, y: 24.05, r: 0.4 },
+    { x: -1.9, y: 23.9, r: 0.4 },
+    { x: 0.6, y: afterLine(0.6) + 0.25, r: 0.4 },
+    { x: -1.5, y: afterLine(-1.5) + 0.05, r: 0.4 },
+  ],
+  pits: [{ x: 3, y: 16, w: 1.3, pan: 15.2, hung: true }],
+  sockets: [
+    { x: TOP_GUN.pan.x, y0: TOP_GUN.pan.y - 0.6, y1: TOP_GUN.pan.y + 1.4, reach: 1, seat: { y: TOP_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: AFTER_GUN.pan.x, y0: AFTER_GUN.pan.y - 0.3, y1: AFTER_GUN.pan.y + 0.5, reach: 0.8, seat: { y: AFTER_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: AFTER_STOP.x, y0: AFTER_STOP.y - 0.3, y1: AFTER_STOP.y + 0.5, reach: 0.9, seat: { y: AFTER_STOP.y + 0.03, turn: 0 } },
+  ],
+  nest: AFTER_ROOST.nest,
+  words: {
+    opening: "One dart, two balloons, two bales: and one of them is over the other gun's pan",
+    map: "One bale sets all of it off",
+    sign: "balloon",
+    fried: "He went off the end of the straw. The lower gun reaches him on the last of it: so the top one is fired just before he gets there.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "The dart went on to the wall with him. It wanted a bale on the bracket first: the top gun's dart drops one, and fires the lower gun too.",
+  },
+});
+
+// ---------------------------------------------------------------- 5. The High Chair
+
+/** The chimney under the hatch, and the balloon that is stuck in it. */
+const CHAIR = { half: 0.55, thick: 0.2, top: 28.5, foot: 21, seat: 24.5 };
+/** The cup under the chimney, on its pillar. */
+const TRAY = { half: 0.7, floor: 17, rim: 17.45 };
+const TRAY_LINE = TRAY.floor + 0.75;
+/** The gun that fires across the chimney, through the balloon; and the two that point at the cup, one from each side. */
+const SEAT_GUN = { x: 2.6, y: CHAIR.seat, aim: Math.PI, pan: { x: 3.2, y: 26, w: 1.2 } };
+const HOME_GUN = { x: 2.6, y: TRAY_LINE, aim: Math.PI, pan: { x: 3.2, y: 19.3, w: 1.2 } };
+const WRONG_GUN = { x: -2.6, y: TRAY_LINE, aim: 0, pan: { x: -3.2, y: 19.3, w: 1.2 } };
+const CHAIR_ROOST = roost(-1);
+/** A side of the chimney, with a hole in it at the height of the balloon. */
+const flue = (x0: number): Block[] => [box(x0, CHAIR.foot, x0 + CHAIR.thick, CHAIR.seat - 0.25, "wood"), box(x0, CHAIR.seat + 0.25, x0 + CHAIR.thick, CHAIR.top, "wood")];
+
+/**
+ * The fifth room: a dart pops what he is sitting on. He comes down the chimney onto a balloon
+ * that is stuck in it, and sits there. The gun at the top fires through the chimney under
+ * him: the balloon goes, and he comes down into the cup. Two guns point at the cup. One takes
+ * him to the roost, and the other to a pan: and the hook does not wait long for either.
+ */
+const CHAIR_ROOM = nursery({
+  key: "toy-chair",
+  name: "The High Chair",
+  start: { x: 0, y: 30.2 },
+  shove: 0,
+  bales: 3,
+  spare: 1,
+  blocks: [
+    ...flue(-CHAIR.half - CHAIR.thick),
+    ...flue(CHAIR.half),
+    box(-TRAY.half, FLOOR, TRAY.half, TRAY.floor - 0.4, "stone"),
+    box(-TRAY.half, TRAY.floor - 0.4, TRAY.half, TRAY.floor, "bed", true),
+    box(-TRAY.half, TRAY.floor, -TRAY.half + 0.2, TRAY.floor + 0.2, "bed", true),
+    box(TRAY.half - 0.2, TRAY.floor, TRAY.half, TRAY.floor + 0.2, "bed", true),
+    ...CHAIR_ROOST.blocks,
+  ],
+  darts: [SEAT_GUN, HOME_GUN, WRONG_GUN],
+  balloons: [
+    { x: 0, y: CHAIR.seat, r: 0.5 },
+    { x: 1.6, y: CHAIR.seat + 0.1, r: 0.4 },
+    { x: -1.7, y: CHAIR.seat - 0.1, r: 0.4 },
+    { x: -2.8, y: CHAIR.seat + 0.15, r: 0.38 },
+    { x: 1.5, y: TRAY_LINE + 0.1, r: 0.36 },
+    { x: -1.4, y: TRAY_LINE + 0.1, r: 0.36 },
+  ],
+  pits: [{ x: 3.3, y: 15.9, w: 1.1, pan: 14.9, hung: true }],
+  sockets: [SEAT_GUN, HOME_GUN, WRONG_GUN].map((gun) => ({ x: gun.pan.x, y0: gun.pan.y - 0.6, y1: gun.pan.y + 1.4, reach: 1, seat: { y: gun.pan.y + BALE_H / 2 + 0.03, turn: 0 } })),
+  nest: CHAIR_ROOST.nest,
+  words: {
+    opening: "He is sitting on a balloon. The top gun's line is through it, and under him",
+    map: "A balloon stuck in a chimney",
+    sign: "balloon",
+    fried: "That gun took him the wrong way. Look where each of the two is pointing, and what is at the far end.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "The hook does not wait. A bale on a gold pan as soon as he has sat down: the top one first, and then the one that sends him home.",
+  },
+});
+
+// ---------------------------------------------------------------- 6. The Birthday Party
+
+/** The cup on the near wall, under where the lower gun's dart is stopped; and the gun beside it, which fires across the room. */
+const PARTY_CUP = { x0: -2.9, x1: -1.3, floor: 20.15 };
+const CAKE_GUN = { x: -2.95, y: PARTY_CUP.floor + 0.75, aim: 0, pan: { x: -3.2, y: 18.6, w: 1.2 } };
+/** The roost, on a shelf on the far wall: that gun's dart ends in the straw at the back of it. */
+const PARTY_PERCH = { x0: 2.5, y: 19.1 };
+
+/**
+ * The last room: all of it. A bale on the bracket, to stop a dart. A bale for the top gun
+ * as he comes to the end of the straw: its dart drops a bale on the lower gun's pan, and that
+ * one takes him up to the bracket and lets him go over the cup. And a bale for the gun beside
+ * the cup, which takes him across the room, through every balloon in it, to the roost.
+ */
+const PARTY_ROOM = nursery({
+  key: "toy-party",
+  name: "The Birthday Party",
+  start: { x: -0.6, y: 30.2 },
+  shove: 0,
+  bales: 4,
+  spare: 1,
+  blocks: [
+    slab(AFTER.x0, afterAt(AFTER.x0), AFTER.lip, afterAt(AFTER.lip), 0.4, "bed", true),
+    // The bracket falls a little to the wall: left on it with no bale, he rolls into the corner and not off the end.
+    slab(-4, AFTER_STOP.y - BALE_H / 2 - 0.16, AFTER_STOP.x + BALE_W / 2 - 0.35, AFTER_STOP.y - BALE_H / 2, 0.16, "iron"),
+    // The cup: its far rim is the lower, for the dart that goes out over it with him.
+    box(PARTY_CUP.x0, PARTY_CUP.floor - 0.55, PARTY_CUP.x1, PARTY_CUP.floor - 0.35, "wood"),
+    box(PARTY_CUP.x0, PARTY_CUP.floor - 0.35, PARTY_CUP.x1, PARTY_CUP.floor, "bed", true),
+    box(PARTY_CUP.x0, PARTY_CUP.floor, PARTY_CUP.x0 + 0.2, PARTY_CUP.floor + 0.45, "bed", true),
+    box(PARTY_CUP.x1 - 0.2, PARTY_CUP.floor, PARTY_CUP.x1, PARTY_CUP.floor + 0.15, "bed", true),
+    // The roost on its shelf.
+    box(PARTY_PERCH.x0, PARTY_PERCH.y - 0.2, 4, PARTY_PERCH.y, "wood"),
+    box(PARTY_PERCH.x0, PARTY_PERCH.y, 4, PARTY_PERCH.y + 0.5, "nest", true),
+    box(PARTY_PERCH.x0, PARTY_PERCH.y + 0.5, PARTY_PERCH.x0 + 0.3, PARTY_PERCH.y + 1, "nest", true),
+    box(3.7, PARTY_PERCH.y + 0.5, 4, PARTY_PERCH.y + 3.8, "nest", true),
+  ],
+  mats: [{ x0: AFTER.x0, y0: afterAt(AFTER.x0), x1: AFTER.lip, y1: afterAt(AFTER.lip), crawl: 0.5 }],
+  darts: [AFTER_GUN, TOP_GUN, CAKE_GUN],
+  balloons: [
+    { x: AFTER_GUN.pan.x, y: AFTER_GUN.pan.y + 0.03 + BALE_H / 2 + 0.8 + BALLOON_DROP + 0.5, r: 0.5, bale: true },
+    { x: 0.4, y: 24.05, r: 0.4 },
+    { x: -1.9, y: 23.9, r: 0.4 },
+    { x: -3.1, y: 24.15, r: 0.38 },
+    { x: 0.6, y: afterLine(0.6) + 0.25, r: 0.4 },
+    { x: 0.35, y: CAKE_GUN.y + 0.1, r: 0.38 },
+    { x: 2, y: CAKE_GUN.y - 0.25, r: 0.34 },
+    { x: 0.9, y: 26.4, r: 0.45 },
+    { x: 1.7, y: 27.2, r: 0.4 },
+    { x: -2.6, y: 26.9, r: 0.4 },
+  ],
+  pits: [{ x: 3, y: 16, w: 1.3, pan: 15.2, hung: true }],
+  sockets: [
+    ...[TOP_GUN, CAKE_GUN].map((gun) => ({ x: gun.pan.x, y0: gun.pan.y - 0.6, y1: gun.pan.y + 1.4, reach: 1, seat: { y: gun.pan.y + BALE_H / 2 + 0.03, turn: 0 } })),
+    { x: AFTER_GUN.pan.x, y0: AFTER_GUN.pan.y - 0.3, y1: AFTER_GUN.pan.y + 0.5, reach: 0.8, seat: { y: AFTER_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: AFTER_STOP.x, y0: AFTER_STOP.y - 0.5, y1: AFTER_STOP.y + 1.2, reach: 1, seat: { y: AFTER_STOP.y + 0.03, turn: 0 } },
+  ],
+  nest: { x0: PARTY_PERCH.x0 + 0.3, x1: 3.7, y0: PARTY_PERCH.y + 0.4, y1: PARTY_PERCH.y + 1.9 },
+  words: {
+    opening: "Three guns, and every balloon in the house. The bracket has no bale on it yet",
+    map: "All of it at once",
+    sign: "dart",
+    fried: "He went off the end of the straw. The top gun fires the lower one: a bale for it just before he gets to the end.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "He stopped, and the hook came down. A bale on the bracket before the dart gets there, and one for the gun beside the cup once he is in it.",
+  },
+});
+
+export const DARTS: Tower = {
+  key: "darts",
+  name: "The Dart Gun Tower",
+  of: "darts",
+  law: "A dart goes straight, and takes him with it",
+  how: "A bale on a gun's gold pan fires it. The dart pops balloons, picks him up from where he sits, and stops at the first wall or bale. Tap, and a bale lands there a moment later.",
+  levels: [POPGUN_ROOM, BALLOON_ROOM, PARCEL_ROOM, AFTER_ROOM, CHAIR_ROOM, PARTY_ROOM].map((level, index) => lowered(level, STOREY * index)),
+  run: { eggs: 6, stock: 12 },
+};
+
+export const TOWERS: Record<string, Tower> = { windy: WINDY, rocket: WINDY, darts: DARTS };
+/** The towers in the order their doors are offered: the newest first. */
+export const TOWER_DOORS: Tower[] = [DARTS, WINDY];

@@ -3,7 +3,7 @@ import { Sound } from "./audio";
 import { Stage } from "./render/stage";
 import { BOIL, Game, IDLE, KEG_SHAKE, LEVELS as KITCHEN, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
-import { TOWERS } from "./sim/towers";
+import { TOWERS, TOWER_DOORS } from "./sim/towers";
 import { share } from "./share";
 import { beatFrom } from "./share-link";
 
@@ -505,10 +505,22 @@ function leave(): void {
 
 /** The card at the front of the house: what its buttons offer depends on how far he has been got. */
 function drawTitle(): void {
-  const door = $("tower-door");
+  // The doors to the other houses: from the kitchen, each tower, the newest first; from a tower, the kitchen and the other tower.
+  const others = TOWER_DOORS.filter((each) => each !== tower);
+  const doors = [$("tower-door"), $("tower-door-2")];
+  const ways: { say: string; to: string }[] = tower
+    ? [{ say: "Back to the Queen's kitchen", to: "" }, ...others.map((each) => ({ say: each.name, to: each.key }))]
+    : others.map((each, index) => ({ say: index === 0 ? `New: ${each.name.replace(/^The /, "the ")}` : each.name, to: each.key }));
+  doors.forEach((door, index) => {
+    const way = ways[index];
+    door.hidden = !way;
+    if (!way) return;
+    door.textContent = way.say;
+    door.dataset.to = way.to;
+  });
   if (tower) {
     // Another house: its own name over the door, its own Great Egg Run, and the way back to the kitchen.
-    $("title-eyebrow").textContent = `${LEVELS.length} rooms of wind`;
+    $("title-eyebrow").textContent = `${LEVELS.length} rooms of ${tower.of}`;
     $("title-name").textContent = tower.name;
     $("title-story").textContent = "The same Egg King, and the same straw. A different house.";
     $("title-how").textContent = tower.how;
@@ -516,9 +528,6 @@ function drawTitle(): void {
     $("go").textContent = "Into the tower";
     $("one-how").innerHTML = `${EGGS} eggs and a cart of straw. <b>${RUN_POINTS.room}</b> a room. At the bottom: <b>${RUN_POINTS.egg}</b> an egg left, <b>${RUN_POINTS.bale}</b> a bale left.`;
     $("older").hidden = true;
-    door.textContent = "Back to the Queen's kitchen";
-  } else {
-    door.textContent = "New: the Windy Tower";
   }
   const one = $("one") as HTMLButtonElement;
   const best = saved.score > 0 ? ` · best ${saved.score.toLocaleString("en")}` : "";
@@ -630,6 +639,12 @@ function narrate(event: GameEvent, current: Game): void {
       sound.twang();
       sound.pop();
       toast(event.took ? "Pop!" : "It popped without him", event.took ? "" : "bad");
+      break;
+    case "dart":
+      sound.twang();
+      break;
+    case "balloon":
+      sound.pop();
       break;
     case "shot":
       sound.cannon();
@@ -1679,6 +1694,11 @@ host.addEventListener("pointercancel", () => {
  */
 const SIGN: Record<string, string> = {
   // Four for the rooms of a tower, which have none of the kitchen's furniture to be known by.
+  // A dart, and a balloon in its way.
+  dart:
+    '<path d="M3 23 19 13" stroke="#e9ac22" stroke-width="2.200" stroke-linecap="round"/><path d="M2 21l3 4" stroke="#24439a" stroke-width="2.600" stroke-linecap="round"/><path d="M17 10.500l4 5.500" stroke="#c9241c" stroke-width="3" stroke-linecap="round"/><ellipse cx="25" cy="9" rx="4.500" ry="5.500" fill="#c9241c" stroke="#1d1512" stroke-width="1.200"/><path d="M25 14.500v6" stroke="#1d1512" stroke-width="1"/>',
+  balloon:
+    '<ellipse cx="11" cy="10" rx="5" ry="6.200" fill="#c9241c" stroke="#1d1512" stroke-width="1.200"/><ellipse cx="21" cy="12" rx="5" ry="6.200" fill="#24439a" stroke="#1d1512" stroke-width="1.200"/><path d="M11 16.200 15 26M21 18.200 17 26" stroke="#1d1512" stroke-width="1"/><rect x="11" y="25" width="10" height="5" rx="1" fill="#e9c46a" stroke="#7a4e22" stroke-width="1.100"/>',
   fall:
     '<path d="M10 3v7M16 2v6M22 3v7" stroke="#8d8a84" stroke-width="1.600" stroke-linecap="round"/><ellipse cx="16" cy="15" rx="4.200" ry="5.400" fill="#fff6e6" stroke="#1d1512" stroke-width="1.300"/><rect x="6" y="24" width="20" height="5.500" rx="1" fill="#e9ac22" stroke="#7a4e22" stroke-width="1.300"/><path d="M12.500 24v5.500M19.500 24v5.500" stroke="#7a4e22" stroke-width="1.100"/>',
   wind:
@@ -1823,10 +1843,13 @@ $("go").addEventListener("click", () => {
   }
   show("run");
 });
-$("tower-door").addEventListener("click", () => {
-  // One house to the other is a page of its own: each keeps its own stars.
-  location.assign(tower ? location.pathname : `${location.pathname}?tower=windy`);
-});
+for (const id of ["tower-door", "tower-door-2"]) {
+  $(id).addEventListener("click", (event) => {
+    // One house to the other is a page of its own: each keeps its own stars.
+    const to = (event.currentTarget as HTMLElement).dataset.to ?? "";
+    location.assign(to ? `${location.pathname}?tower=${to}` : location.pathname);
+  });
+}
 $("resume").addEventListener("click", () => {
   sound.unlock();
   run = null;

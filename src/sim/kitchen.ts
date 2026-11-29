@@ -42,6 +42,14 @@ export const SEAT_WARN = 4.5;
 /** Held up in a wind tower's wind he is going nowhere, however much he bobs: the hook comes, but it is slower still. */
 export const HOVER_IDLE = 12;
 export const HOVER_WARN = 6;
+/** How fast a dart goes, metres a second; and how far under a balloon the middle of its bale hangs. */
+export const DART = 13;
+export const BALLOON_DROP = 0.75;
+const BALLOON_BOUNCE = 0.35;
+/** How far a dart carries him before it is taken to be as wide as he is, metres: the first of the way he is still against whatever he was resting on. */
+const DART_CLEAR = 0.9;
+/** A dart takes him from where he sits or wallows: one that meets him falling faster than this goes by. */
+export const DART_CATCH = 4;
 /** How long he can hang in a wind tower's wind without going up or down before he counts as stuck in it, seconds. */
 const HOVER_PINNED = 1.5;
 /** Seconds in a cage before the hook has him out of it. There is no way out of a cage. */
@@ -575,6 +583,33 @@ export interface Carry {
  * next knock, of any size, and is gone with it. A pail that has done its work once is empty. It
  * is clear of him, in nobody's way, and until a bale is on it nothing in the room can feel it.
  */
+/**
+ * A dart gun: a toy, and not one of the kitchen's parts. A bale on its gold pan fires it. The
+ * dart goes straight along the barrel and does not fall. Whatever balloons it meets it pops;
+ * if it meets him it takes him with it; and it stops at the first wall, floor or bale, and
+ * lets him go there.
+ */
+export interface DartDef {
+  /** The muzzle, and the way it points: an angle, anticlockwise from straight to the right. */
+  x: number;
+  y: number;
+  aim: number;
+  pan: { x: number; y: number; w: number };
+}
+/**
+ * A balloon on a string: soft, a little springy, and in the way, until a dart pops it. One
+ * with a bale tied under it lets the bale fall when it goes.
+ */
+export interface BalloonDef {
+  x: number;
+  y: number;
+  r: number;
+  bale?: boolean;
+  /** How the bale hangs, if it is to come down in a place that is not level. */
+  tilt?: number;
+  /** How far under the balloon the bale hangs, if its string is not the usual length. */
+  drop?: number;
+}
 export interface PailDef {
   pours: "lime" | "gold";
   /** The middle of its pan, how wide that is, and how far below it what it pours still reaches him. */
@@ -706,6 +741,9 @@ export interface LevelDef {
   fans: FanDef[];
   toasters: ToasterDef[];
   cannons: CannonDef[];
+  /** Toys, in the towers that have them: no kitchen room has either. */
+  darts?: DartDef[];
+  balloons?: BalloonDef[];
   crates: CrateDef[];
   treacles: TreacleDef[];
   kegs: KegDef[];
@@ -915,6 +953,8 @@ export function lowered(level: LevelDef, by: number): LevelDef {
     gloves: level.gloves.map((glove) => ({ ...glove, y: glove.y - by, from: { x: glove.from.x, y: glove.from.y - by } })),
     traps: level.traps.map((trap) => ({ ...trap, floor: trap.floor - by, y0: trap.y0 - by, y1: trap.y1 - by })),
     skies: level.skies,
+    ...(level.darts ? { darts: level.darts.map((gun) => ({ ...gun, y: gun.y - by, pan: { ...gun.pan, y: gun.pan.y - by } })) } : {}),
+    ...(level.balloons ? { balloons: level.balloons.map((each) => ({ ...each, y: each.y - by })) } : {}),
     cats: level.cats.map((cat) => ({ ...cat, y: cat.y - by, y0: cat.y0 - by, y1: cat.y1 - by })),
     switches: level.switches.map((each) => ({ ...each, y: each.y - by })),
     fans: level.fans.map((fan) => ({ ...fan, y: fan.y - by, ...(fan.pan ? { pan: { ...fan.pan, y: fan.pan.y - by } } : {}) })),
@@ -2840,6 +2880,10 @@ export type GameEvent =
   | { type: "lever"; id: number; x: number; y: number }
   | { type: "pop"; took: boolean; x: number; y: number }
   | { type: "shot"; what: "ball" | "egg" | "none"; x: number; y: number }
+  | { type: "dart"; x: number; y: number }
+  | { type: "ride"; x: number; y: number }
+  | { type: "thunk"; let: boolean; x: number; y: number }
+  | { type: "balloon"; bale: boolean; x: number; y: number }
   | { type: "crate"; bales: number; by: "ball" | "egg"; x: number; y: number }
   | { type: "tip"; pours: "lime" | "gold"; x: number; y: number }
   | { type: "mend"; cracks: number; x: number; y: number }
@@ -3061,6 +3105,13 @@ export class Game {
   private readonly bores = new Set<number>();
   private readonly shots: Array<{ id: number; x: number; y: number; vx: number; vy: number }> = [];
   private nextShot = 1;
+  private readonly darters: Array<{ def: DartDef; pan: RAPIER.Collider; u: { x: number; y: number }; firedAt: number }> = [];
+  private readonly pins: Array<{ id: number; x: number; y: number; u: { x: number; y: number }; riding: boolean; far: number }> = [];
+  private readonly spent: Array<{ x: number; y: number; turn: number }> = [];
+  private readonly bladders: Array<{ def: BalloonDef; collider: RAPIER.Collider | null; load: RAPIER.Collider | null }> = [];
+  private readonly rubber = new Set<number>();
+  private nextPin = 1;
+  private riding = false;
   /** Each crate, while it hangs. */
   private readonly boxes: Array<{ def: CrateDef; collider: RAPIER.Collider | null; whole: boolean }> = [];
   /** The sky's own clock, which runs before he is let go as well as after. */
@@ -3440,6 +3491,21 @@ export class Game {
       this.soft.add(plate.handle);
       this.guns.push({ def, pan: this.plate(def.pan), u, length, ball: true, firedAt: -1 });
     }
+    for (const def of level.darts ?? []) {
+      this.darters.push({ def, pan: this.plate(def.pan), u: { x: Math.cos(def.aim), y: Math.sin(def.aim) }, firedAt: -1 });
+    }
+    for (const def of level.balloons ?? []) {
+      const collider = this.world.createCollider(RAPIER.ColliderDesc.ball(def.r).setTranslation(def.x, def.y, 0).setFriction(0.6).setRestitution(BALLOON_BOUNCE), ground);
+      this.soft.add(collider.handle);
+      this.rubber.add(collider.handle);
+      let load: RAPIER.Collider | null = null;
+      if (def.bale) {
+        load = this.world.createCollider(RAPIER.ColliderDesc.cuboid(BALE_W / 2, BALE_H / 2, 0.4).setTranslation(def.x, def.y - def.r - (def.drop ?? BALLOON_DROP), 0).setRotation(quat(def.tilt ?? 0)).setFriction(1).setRestitution(0), ground);
+        this.soft.add(load.handle);
+        this.rubber.add(load.handle);
+      }
+      this.bladders.push({ def, collider, load });
+    }
     for (const def of level.kegs) {
       const board = def.plank;
       const turn = Math.atan2(board.y1 - board.y0, board.x1 - board.x0);
@@ -3596,6 +3662,25 @@ export class Game {
   /** Each toaster: how long the bale in it has to go before it pops, or -1 with none in it. */
   get toasters(): Array<{ def: ToasterDef; left: number }> {
     return this.racks.map((rack) => ({ def: rack.def, left: rack.bale ? Math.max(0, rack.popAt - this.time) : -1 }));
+  }
+
+  /** Each dart gun, and when it last went off. */
+  get dartGuns(): Array<{ def: DartDef; fired: number }> {
+    return this.darters.map((gun) => ({ def: gun.def, fired: gun.firedAt }));
+  }
+
+  /** Darts in the air, and the ones stuck where they stopped. */
+  get darts(): Array<{ id: number; x: number; y: number; turn: number; riding: boolean }> {
+    return this.pins.map((pin) => ({ id: pin.id, x: pin.x, y: pin.y, turn: Math.atan2(pin.u.y, pin.u.x), riding: pin.riding }));
+  }
+
+  get stuckDarts(): Array<{ x: number; y: number; turn: number }> {
+    return this.spent;
+  }
+
+  /** Each balloon, and whether it is still one. */
+  get balloons(): Array<{ def: BalloonDef; whole: boolean }> {
+    return this.bladders.map((each) => ({ def: each.def, whole: each.collider !== null }));
   }
 
   /** Each cannon: whether its ball is still in it, whether he is, and when it last went off. */
@@ -3981,6 +4066,7 @@ export class Game {
     this.blow();
     this.toast();
     this.fire();
+    this.shoot();
     this.fuse();
     this.rain();
     this.gather();
@@ -3991,9 +4077,9 @@ export class Game {
     this.watch();
   }
 
-  private land(bale: Incoming): void {
-    // Things move in half a second: if its place has been taken, it comes in on top.
-    const y = this.free(bale.x, bale.y, bale.turn) ? bale.y : this.lifted(bale.x, bale.y);
+  private land(bale: Incoming, hung = false): void {
+    // Things move in half a second: if its place has been taken, it comes in on top. One that was hanging there is where it was.
+    const y = hung || this.free(bale.x, bale.y, bale.turn) ? bale.y : this.lifted(bale.x, bale.y);
     const stuck = this.sticky(bale.x, y, this.time) !== undefined;
     // A bale aimed at an empty pail's lid is held there by the rim of it.
     const lid = this.tippers.find((pail) => pail.load === null && bale.turn === 0 && Math.abs(bale.x - pail.def.x) < 0.01 && Math.abs(y - lidOf(pail.def)) < 0.01);
@@ -4782,6 +4868,95 @@ export class Game {
   }
 
   /**
+   * A dart gun goes off when a bale comes down on its pan. Its dart goes straight, at one
+   * speed, and nothing pulls it down. Balloons it pops; him it takes with it; and the first
+   * solid thing stops it, straw too.
+   */
+  private shoot(): void {
+    for (const gun of this.darters) {
+      const bale = this.pressed(gun.pan);
+      if (!bale) continue;
+      this.scrap(bale);
+      gun.firedAt = this.time;
+      this.pins.push({ id: this.nextPin, x: gun.def.x, y: gun.def.y, u: gun.u, riding: false, far: 0 });
+      this.nextPin += 1;
+      this.events.push({ type: "dart", x: gun.def.x, y: gun.def.y });
+    }
+    if (this.pins.length === 0) return;
+    const level = this.level;
+    const solid = (collider: RAPIER.Collider): boolean =>
+      collider.handle !== this.eggCollider.handle && !this.weights.has(collider.handle) && !this.rails.has(collider.handle) && !this.bores.has(collider.handle) && !this.rubber.has(collider.handle);
+    for (let index = this.pins.length - 1; index >= 0; index -= 1) {
+      const pin = this.pins[index]!;
+      let stopped = false;
+      // In two goes a step, so that nothing thin is stepped over.
+      for (let part = 0; part < 2 && !stopped; part += 1) {
+        const x = pin.x + (pin.u.x * DART * STEP) / 2;
+        const y = pin.y + (pin.u.y * DART * STEP) / 2;
+        // With him on its nose it is as wide as he is, near enough: but not until it has lifted him clear of where he sat.
+        const wide = pin.riding && pin.far > DART_CLEAR ? 0.3 : 0.1;
+        if (pin.riding) pin.far += (DART * STEP) / 2;
+        const struck = this.world.intersectionWithShape({ x, y, z: 0 }, quat(0), new RAPIER.Ball(wide), undefined, undefined, undefined, undefined, solid);
+        if (struck || x < level.left + wide || x > level.right - wide || y > level.top - wide || y < level.bottom) {
+          stopped = true;
+          break;
+        }
+        pin.x = x;
+        pin.y = y;
+        for (const balloon of this.bladders) {
+          if (!balloon.collider || Math.hypot(x - balloon.def.x, y - balloon.def.y) > balloon.def.r + (pin.riding ? EGG.blunt : 0.1)) continue;
+          this.world.removeCollider(balloon.collider, true);
+          this.soft.delete(balloon.collider.handle);
+          balloon.collider = null;
+          // If it was the one he was sat on he is on his way again, and the hook starts afresh.
+          const sat = this.eggBody.translation();
+          if (Math.hypot(sat.x - balloon.def.x, sat.y - balloon.def.y) < balloon.def.r + 0.6) {
+            this.idle = 0;
+            this.warned = false;
+          }
+          if (balloon.load) {
+            this.world.removeCollider(balloon.load, true);
+            this.soft.delete(balloon.load.handle);
+            balloon.load = null;
+            const id = this.nextId;
+            this.nextId += 1;
+            this.land({ id, x: balloon.def.x, y: balloon.def.y - balloon.def.r - (balloon.def.drop ?? BALLOON_DROP), turn: balloon.def.tilt ?? 0, at: this.time }, true);
+          }
+          this.events.push({ type: "balloon", bale: balloon.def.bale === true, x: balloon.def.x, y: balloon.def.y });
+        }
+        const p = this.eggBody.translation();
+        const going = this.eggBody.linvel();
+        if (!pin.riding && !this.riding && !this.flight && this.phase === "run" && Math.hypot(going.x, going.y) < DART_CATCH && Math.hypot(x - p.x, y - p.y) < EGG.sharp + 0.1) {
+          pin.riding = true;
+          this.riding = true;
+          this.eggBody.setGravityScale(0, true);
+          this.eggBody.setLinearDamping(0);
+          this.events.push({ type: "ride", x, y });
+        }
+      }
+      if (pin.riding && this.phase === "run") {
+        // He goes where it goes, and nothing he passes is a knock.
+        this.eggBody.setTranslation({ x: pin.x, y: pin.y, z: 0 }, true);
+        this.eggBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        this.eggBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        this.last = { x: 0, y: 0 };
+        this.idle = 0;
+        this.warned = false;
+        this.softUntil = this.time + SOFT_GRACE * 2;
+      }
+      if (!stopped) continue;
+      this.pins.splice(index, 1);
+      this.spent.push({ x: pin.x, y: pin.y, turn: Math.atan2(pin.u.y, pin.u.x) });
+      if (pin.riding) {
+        this.riding = false;
+        this.eggBody.setGravityScale(1, true);
+        this.flungAt = this.time;
+      }
+      this.events.push({ type: "thunk", let: pin.riding, x: pin.x, y: pin.y });
+    }
+  }
+
+  /**
    * A cannon goes off when a bale comes down on its pan, and the bale is gone with the bang.
    * The first time, it is the ball; after that, whoever is in the barrel, or nothing.
    */
@@ -5406,7 +5581,8 @@ export class Game {
       this.gates.some((gate) => gate.state === "turning" && Math.hypot(p.x - gate.def.x, p.y - gate.def.y) < gate.def.r) ||
       this.cisterns.some((tank) => tank.aboard && tank.rising) ||
       this.hoists.some((hoist) => hoist.moving && (hoist.aboard || hoist.over)) ||
-      this.flight !== null;
+      this.flight !== null ||
+      this.riding;
     // In a dumbwaiter's car, or in the bucket under a barrel's run, the hook is as slow to come as it is to a see-saw's seat.
     this.waiting =
       this.inSeat ||
@@ -5414,6 +5590,10 @@ export class Game {
       this.mills.some((mill) => mill.jam !== null && Math.hypot(p.x - mill.def.x, p.y - mill.def.y) < mill.def.r) ||
       this.hoists.some((hoist) => hoist.aboard) ||
       this.guns.some((gun) => this.bored(gun)) ||
+      // In front of a dart gun he is waiting to be shot.
+      this.darters.some((gun) => Math.hypot(p.x - gun.def.x - gun.u.x * 0.5, p.y - gun.def.y - gun.u.y * 0.5) < 1) ||
+      // And sat on a balloon he is waiting for it to be popped.
+      this.bladders.some((balloon) => balloon.collider !== null && Math.hypot(p.x - balloon.def.x, p.y - balloon.def.y) < balloon.def.r + 0.6) ||
       this.casks.some((cask) => p.x > cask.def.bucket.x0 && p.x < cask.def.bucket.x1 && p.y > cask.def.bucket.y0 && p.y < cask.def.bucket.y1);
     // Let down out of a wind tower's wind he is on his way again: the hook that was coming for him there starts afresh.
     if (this.wasAloft && !this.aloft) {

@@ -1,7 +1,8 @@
 import * as pc from "playcanvas";
 import {
   BALE_H,
-  BALE_W, BALL_R, FUSE, PLANK_THICK, PLUNGE, CAT_LEAP, CAT_STIR,
+  BALE_W,
+  BALLOON_DROP, BALL_R, FUSE, PLANK_THICK, PLUNGE, CAT_LEAP, CAT_STIR,
   DOOR_SLOT,
   DOOR_WALL,
   EGG,
@@ -43,6 +44,8 @@ const SHOW_W = 9.3;
 const SHOW_H = 19.5;
 const FOV = 24;
 const RAD = 180 / Math.PI;
+/** A dart gun stands forward of the straw it is set in, so that it is seen. */
+const POPGUN_Z = 0.85;
 /** How far out from the back wall a keg's fuse runs: in front of the shelves it passes. */
 const FUSE_Z = 0.86;
 const FUSE_THICK = 0.12;
@@ -259,6 +262,10 @@ export class Stage {
   /** Each cannon: the barrel, which kicks, and the ball in it. */
   private guns: Array<{ barrel: pc.Entity; ball: pc.Entity; x: number; y: number; ux: number; uy: number; kick: number }> = [];
   private readonly shots = new Map<number, pc.Entity>();
+  private popguns: Array<{ root: pc.Entity; x: number; y: number; ux: number; uy: number; kick: number; fired: number }> = [];
+  private readonly flights = new Map<number, pc.Entity>();
+  private thunked: pc.Entity[] = [];
+  private floats: Array<{ root: pc.Entity; x: number; y: number; ink: pc.StandardMaterial; whole: boolean }> = [];
   private boxes: Array<{ def: CrateDef; crate: pc.Entity; rope: pc.Entity }> = [];
   /** Each wall of treacle: the sheet of it, and the drips at its front. */
   private syrups: Array<{ def: TreacleDef; sheet: pc.Entity; drips: pc.Entity[] }> = [];
@@ -589,6 +596,10 @@ export class Stage {
     this.racks = [];
     this.guns = [];
     this.shots.clear();
+    this.popguns = [];
+    this.flights.clear();
+    this.thunked = [];
+    this.floats = [];
     this.boxes = [];
     this.syrups = [];
     this.brandies = [];
@@ -628,6 +639,8 @@ export class Stage {
       this.buildFans(level, here);
       this.buildToasters(level, here);
       this.buildCannons(level, here);
+      this.buildDarts(level, here);
+      this.buildBalloons(level, here);
       this.buildCrates(level, here);
       this.buildTreacles(level, here);
       this.buildKegs(level, here);
@@ -1783,6 +1796,72 @@ export class Stage {
     }
   }
 
+  /** A dart: a stick with a rubber cup on the end of it and a paper flight. Its cup is at the group's own place. */
+  private dart(x: number, y: number, turn: number): pc.Entity {
+    const m = this.m;
+    const root = this.group("dart", this.scene, [x, y, 0.1], [0, 0, turn * RAD]);
+    this.shape("cylinder", root, [-0.45, 0, 0], [0.07, 0.86, 0.07], m.yolk, [0, 0, 90]);
+    this.shape("cylinder", root, [-0.04, 0, 0], [0.34, 0.09, 0.34], m.glove, [0, 0, 90]);
+    this.shape("cone", root, [-0.14, 0, 0], [0.2, 0.16, 0.2], m.gloveDark, [0, 0, 90]);
+    this.shape("box", root, [-0.86, 0, 0], [0.22, 0.03, 0.26], m.lapis);
+    this.shape("box", root, [-0.86, 0, 0], [0.22, 0.26, 0.03], m.lapis);
+    return root;
+  }
+
+  /** A dart gun: a toy, all primary colours, with its gold pan on a bracket and a cord from the pan to its trigger. */
+  private buildDarts(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.darts ?? []) {
+      const ux = Math.cos(def.aim);
+      const uy = Math.sin(def.aim);
+      const root = this.group("popgun", this.scene, [def.x, def.y, POPGUN_Z], [0, 0, def.aim * RAD]);
+      // One that points to the left is the other way up, so that its grip is still under it.
+      if (ux < -0.01) root.setLocalScale(1, -1, 1);
+      this.shape("cylinder", root, [-0.5, 0, 0], [0.36, 1.0, 0.36], m.glove, [0, 0, 90]);
+      this.shape("cylinder", root, [-0.03, 0, 0], [0.46, 0.1, 0.46], m.gold, [0, 0, 90]);
+      this.shape("cylinder", root, [-0.62, 0, 0], [0.42, 0.12, 0.42], m.yolk, [0, 0, 90]);
+      this.shape("box", root, [-1.15, -0.04, 0], [0.5, 0.52, 0.4], m.lapis);
+      this.shape("box", root, [-1.2, -0.48, 0], [0.24, 0.5, 0.32], m.lapis, [0, 0, 14]);
+      this.shape("sphere", root, [-1.42, 0.02, 0], [0.3, 0.3, 0.3], m.yolk);
+      // The dart that is in it shows at the muzzle.
+      this.shape("cylinder", root, [0.03, 0, 0], [0.3, 0.07, 0.3], m.gloveDark, [0, 0, 90]);
+      const wallAt = def.pan.x < (level.left + level.right) / 2 ? level.left : level.right;
+      this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+      this.shape("box", this.scene, [(wallAt + def.pan.x) / 2, def.pan.y - 0.1, -0.5], [Math.abs(def.pan.x - wallAt), 0.09, 0.1], m.oakDark, [0, 0, 0], true);
+      const grip = { x: def.x - ux * 1.15, y: def.y - uy * 1.15 };
+      const cord = Math.hypot(def.pan.x - grip.x, def.pan.y - 0.1 - grip.y);
+      this.shape("box", this.scene, [(def.pan.x + grip.x) / 2, (def.pan.y - 0.1 + grip.y) / 2, -0.45], [0.04, cord, 0.04], m.canvas, [0, 0, Math.atan2(grip.x - def.pan.x, def.pan.y - 0.1 - grip.y) * RAD], true);
+      if (here) this.popguns.push({ root, x: def.x, y: def.y, ux, uy, kick: 0, fired: -1 });
+    }
+  }
+
+  /** A balloon on a string, and the bale tied under it if it has one. */
+  private buildBalloons(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    const inks = [
+      this.paint("balloon-red", new pc.Color(0.9, 0.16, 0.14), { gloss: 0.95, glow: 0.3, opacity: 0.93 }),
+      this.paint("balloon-blue", new pc.Color(0.2, 0.42, 0.86), { gloss: 0.95, glow: 0.3, opacity: 0.93 }),
+      this.paint("balloon-yellow", new pc.Color(0.98, 0.8, 0.16), { gloss: 0.95, glow: 0.3, opacity: 0.93 }),
+      this.paint("balloon-green", new pc.Color(0.3, 0.72, 0.34), { gloss: 0.95, glow: 0.3, opacity: 0.93 }),
+    ];
+    (level.balloons ?? []).forEach((def, index) => {
+      const ink = inks[index % inks.length]!;
+      const root = this.group("balloon", this.scene, [def.x, def.y, 0]);
+      this.shape("sphere", root, [0, 0.04, 0], [def.r * 2, def.r * 2.2, def.r * 2], ink);
+      this.shape("cone", root, [0, -def.r * 1.1 - 0.02, 0], [0.16, 0.14, 0.16], ink);
+      const drop = def.drop ?? BALLOON_DROP;
+      const string = def.bale ? drop - BALE_H / 2 : 1.3;
+      this.shape("box", root, [0, -def.r * 1.1 - string / 2, 0], [0.025, string, 0.025], m.canvas);
+      if (def.bale) {
+        const at = -def.r - drop;
+        const hung = this.group("hung-bale", root, [0, at, 0], [0, 0, (def.tilt ?? 0) * RAD]);
+        this.shape("box", hung, [0, 0, 0], [BALE_W, BALE_H, 0.8], m.hay);
+        for (const along of [-0.4, 0.4]) this.shape("box", hung, [along, 0, 0], [0.07, BALE_H + 0.02, 0.82], m.hayDark);
+      }
+      if (here) this.floats.push({ root, x: def.x, y: def.y, ink, whole: true });
+    });
+  }
+
   /** A crate of bales on a rope: slats with straw showing between them. */
   private buildCrates(level: LevelDef, here: boolean): void {
     const m = this.m;
@@ -2435,6 +2514,52 @@ export class Stage {
       gun.ball.enabled = state.ball;
       gun.kick = Math.max(0, gun.kick - dt * 1.1);
       gun.barrel.setLocalPosition(gun.x - gun.ux * gun.kick, gun.y - gun.uy * gun.kick, 0);
+    });
+    game.dartGuns.forEach((state, index) => {
+      const gun = this.popguns[index];
+      if (!gun) return;
+      if (state.fired !== gun.fired) {
+        gun.fired = state.fired;
+        if (state.fired >= 0) gun.kick = 0.3;
+      }
+      gun.kick = Math.max(0, gun.kick - dt * 1.4);
+      gun.root.setLocalPosition(gun.x - gun.ux * gun.kick, gun.y - gun.uy * gun.kick, POPGUN_Z);
+    });
+    const aloft = new Set<number>();
+    for (const dart of game.darts) {
+      aloft.add(dart.id);
+      let entity = this.flights.get(dart.id);
+      if (!entity) {
+        entity = this.dart(dart.x, dart.y, dart.turn);
+        this.flights.set(dart.id, entity);
+      }
+      // With him on it, its cup is on the back of his shell.
+      const back = dart.riding ? 0.4 : 0;
+      entity.setLocalPosition(dart.x - Math.cos(dart.turn) * back, dart.y - Math.sin(dart.turn) * back, 0.1);
+    }
+    for (const [id, entity] of this.flights) {
+      if (aloft.has(id)) continue;
+      entity.destroy();
+      this.flights.delete(id);
+    }
+    const stuck = game.stuckDarts;
+    if (stuck.length < this.thunked.length) {
+      for (const entity of this.thunked) entity.destroy();
+      this.thunked = [];
+    }
+    while (this.thunked.length < stuck.length) {
+      const at = stuck[this.thunked.length]!;
+      this.thunked.push(this.dart(at.x, at.y, at.turn));
+    }
+    game.balloons.forEach((state, index) => {
+      const float = this.floats[index];
+      if (!float) return;
+      if (float.whole && !state.whole) {
+        for (let bit = 0; bit < 10; bit += 1) this.puff([float.x, float.y, 0.3], float.ink, 0.22 + (bit % 3) * 0.1, 0.35 + (bit % 4) * 0.1, [Math.cos(bit * 0.63) * 4, Math.sin(bit * 0.63) * 4, ((bit % 3) - 1) * 1.5]);
+      }
+      float.whole = state.whole;
+      float.root.enabled = state.whole;
+      float.root.setLocalPosition(float.x, float.y + Math.sin(this.clock * 1.7 + index * 2.1) * 0.04, 0);
     });
     const flying = new Set<number>();
     for (const ball of game.balls) {
