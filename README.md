@@ -393,17 +393,24 @@ Its part is the **dart gun** (`LevelDef.darts`), and what it pops, the **balloon
   other, it is not the cart's to take back in a run, and it does not burst however hard he
   lands on it.
 - A balloon is soft, and he can sit on one. While he does, or while he is anywhere on a
-  gun's line, or on a bale that was lying in the room, the hook is as slow as it is on a
-  see-saw's seat (8 s); when the balloon under him is popped its count starts afresh.
+  gun's line, or on a bale that was lying in the room, or on a see-saw floor that a bale is
+  holding over, the hook is as slow as it is on a see-saw's seat (8 s); when the balloon under him is popped its count starts afresh.
 - A frying pan can be one that **burns bales** (`PitDef.burns`): a loose bale that falls in
   it is gone, in flame and smoke. No pan in the kitchen is.
+- A floor can be a **see-saw** (`LevelDef.tilts`): one plank of straw on a trestle, which
+  lies one end down until there is a loose bale on its other half, and then goes over. He
+  wallows to whichever end is down. It takes no notice of a bale on its near half, nor of
+  one that is only passing.
+- A **stove** (`LevelDef.stoves`) has a gold pan. A bale on the pan is gone, and for a
+  second and a bit the stove breathes fire across the floor in front of it: any loose bale
+  there is alight, and is ash two and a half seconds later. It does not burn him.
 
 The rooms, and what each asks for:
 
 | Room | The idea | Throws |
 | --- | --- | --- |
 | The Popgun | A dart takes him with it, and a bale on a bracket stops it over the roost | 2 |
-| The Balloon Seller | One dart, fired before he is off the shelf, drops two bridges; fired again, the same gun takes him to the roost | 2 |
+| The Balloon Seller | The floor is a see-saw. A balloon on the gun's line stops him short of the gun, out of the dart's reach, and only a dart pops it: but the blue balloon is on the same line, and the bale it holds falls on the far half of the floor and tips it over the gun. A bale on the stove's gold pan burns that bale, the floor comes back with him on it, and the gun takes him to the roost | 3 |
 | Pass the Parcel | A bale stops the first dart over a cup; a second gun takes him out of the cup to the roost | 3 |
 | One Thing After Another | One bale: the top gun's dart drops a stop on the bracket and a bale on the lower gun's pan, timed for the last of the straw | 1 |
 | The High Chair | The whole height of the room. Pop the balloon he sits on, and he lands on a bale lying across a stone cup, above the line of the two guns that face each other across it. Shoot the bale out from under him from the left: it goes to the frying pan on the far wall and burns. (From the right it jams between the cup and the left-hand gun's stand, across the only line that takes him down.) Then the right-hand gun takes him to the stand and lets him go; he comes down on a feather bed at the bottom, on his way to a pan; and the gun at the back of the bed takes him along the floor to the roost | 4 |
@@ -418,6 +425,16 @@ him in mid-air (the reason for `DART_CATCH`), the lower gun of One Thing After A
 by hand (its ride popped the stop's balloon for itself: that balloon is now on a long
 string, clear of it), and a bare bracket that rolled him into the cup (it now falls to the
 wall).
+
+The Balloon Seller was rebuilt after the user played it: "way too simple. You basically fire
+the pop gun twice ... the plank at the bottom could be a lever and the blue balloon might
+cause it to go up so that the pop gun is firing at the bottom of the plank and can't push
+the egg into the nest, and then maybe on the right side you could have one of those fuel
+tanks where you need to feed it a bale and that would burn the bale and allow the lever to
+fall down, teeter-totter, to the other side ... One more challenge, probably between what is
+now the first pop and the last pop." That is the room as it stands. Nothing in it is timed
+closely (each throw has nine seconds or more): what it asks is the order, and he has one
+bale to spare for a shot wasted on the underside of the floor.
 
 The High Chair has been rebuilt twice after the user played it. First: "too easy. You fire
 the top pop gun and then you fire the lower right pop gun and you're done", and what to do

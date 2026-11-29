@@ -48,6 +48,8 @@ const WHOLE_BACK = 1.4;
 const RAD = 180 / Math.PI;
 /** A dart gun stands forward of the straw it is set in, so that it is seen. */
 const POPGUN_Z = 0.85;
+/** A stove's breath of fire is in front of the straw it burns. */
+const JET_Z = 0.75;
 /** How far out from the back wall a keg's fuse runs: in front of the shelves it passes. */
 const FUSE_Z = 0.86;
 const FUSE_THICK = 0.12;
@@ -275,6 +277,9 @@ export class Stage {
   private guns: Array<{ barrel: pc.Entity; ball: pc.Entity; x: number; y: number; ux: number; uy: number; kick: number }> = [];
   private readonly shots = new Map<number, pc.Entity>();
   private popguns: Array<{ root: pc.Entity; x: number; y: number; ux: number; uy: number; kick: number; fired: number }> = [];
+  /** The see-saw floors of the room he is in, and the fire its stoves breathe. */
+  private rockers: pc.Entity[] = [];
+  private jets: Array<{ outer: pc.Entity; inner: pc.Entity; x: number; y: number }> = [];
   private readonly flights = new Map<number, pc.Entity>();
   private thunked: pc.Entity[] = [];
   private floats: Array<{ root: pc.Entity; x: number; y: number; ink: pc.StandardMaterial; whole: boolean }> = [];
@@ -609,6 +614,8 @@ export class Stage {
     this.guns = [];
     this.shots.clear();
     this.popguns = [];
+    this.rockers = [];
+    this.jets = [];
     this.flights.clear();
     this.thunked = [];
     this.floats = [];
@@ -652,6 +659,8 @@ export class Stage {
       this.buildToasters(level, here);
       this.buildCannons(level, here);
       this.buildDarts(level, here);
+      this.buildTilts(level, here);
+      this.buildStoves(level, here);
       this.buildBalloons(level, here);
       this.buildCrates(level, here);
       this.buildTreacles(level, here);
@@ -1847,6 +1856,62 @@ export class Stage {
     }
   }
 
+  /** A see-saw floor: one long plank of straw on a board, with a pin through it over its trestle. It is turned as the game turns it. */
+  private buildTilts(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.tilts ?? []) {
+      const root = this.group("see-saw", this.scene, [def.x, def.y, 0], [0, 0, Math.atan(def.slope) * RAD]);
+      const wide = def.left + def.right;
+      const mid = (def.right - def.left) / 2;
+      const deep = DEPTH - 0.5;
+      this.shape("box", root, [mid, -def.thick - 0.03, -0.05], [wide + 0.12, 0.1, deep + 0.1], m.oakDark);
+      this.shape("box", root, [mid, -def.thick / 2, -0.05], [wide, def.thick, deep], m.hay);
+      this.shape("box", root, [mid, 0, -0.05], [wide * 0.98, 0.06, deep - 0.08], m.hayDark);
+      const lengths = Math.max(1, Math.round(wide / BALE_W));
+      for (let index = 0; index < lengths; index += 1) {
+        const at = mid - wide / 2 + ((index + 0.5) * wide) / lengths;
+        for (const side of [-1, 1]) this.shape("box", root, [at + (side * wide) / lengths / 4, -def.thick / 2, -0.05], [0.07, def.thick * 1.04, deep + 0.03], m.oakDark);
+      }
+      // The pin it turns on, proud of the front of the board, and the iron strap that holds it.
+      this.shape("box", root, [0, -def.thick / 2 - 0.02, deep / 2 - 0.03], [0.5, def.thick + 0.16, 0.06], m.iron);
+      this.shape("cylinder", root, [0, -def.thick / 2, deep / 2], [0.26, 0.14, 0.26], m.gold, [90, 0, 0]);
+      if (here) this.rockers.push(root);
+    }
+  }
+
+  /** A stove: an iron door with the fire showing in it, a pipe up to its gold pan, and the fire it breathes across the floor when the pan is fed. */
+  private buildStoves(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.stoves ?? []) {
+      const wallAt = def.pan.x < (level.left + level.right) / 2 ? level.left : level.right;
+      const out = wallAt === level.right ? -1 : 1;
+      this.shape("box", this.scene, [def.x + out * 0.05, def.y, 0], [0.12, 0.78, 1.2], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [def.x + out * 0.09, def.y, 0], [0.08, 0.5, 0.86], m.ember, [0, 0, 0], true);
+      for (const bar of [-0.26, 0, 0.26]) this.shape("box", this.scene, [def.x + out * 0.13, def.y, bar], [0.05, 0.52, 0.06], m.iron, [0, 0, 0], true);
+      // And from the front it is a stove: an iron top, and a door with the fire showing through its bars. A little of it is always alight.
+      const body = (def.x + wallAt) / 2;
+      const front = DEPTH / 2;
+      this.shape("box", this.scene, [body, def.y + 0.53, 0], [Math.abs(wallAt - def.x) + 0.14, 0.1, DEPTH + 0.12], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [body, def.y - 0.1, front + 0.02], [0.62, 0.74, 0.05], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [body, def.y - 0.1, front + 0.05], [0.44, 0.5, 0.04], m.ember, [0, 0, 0], true);
+      for (const bar of [-0.12, 0.12]) this.shape("box", this.scene, [body + bar, def.y - 0.1, front + 0.08], [0.04, 0.52, 0.03], m.iron, [0, 0, 0], true);
+      for (const side of [-0.1, 0.1]) this.flames.push(this.shape("cone", this.scene, [body + side, def.y - 0.2, front + 0.06], [0.2, 0.3, 0.1], m.fire));
+      // The gold pan, on its bracket, and the pipe that takes what is burnt in it down to the fire.
+      this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+      this.shape("box", this.scene, [(wallAt + def.pan.x) / 2, def.pan.y - 0.1, -0.5], [Math.abs(def.pan.x - wallAt), 0.09, 0.1], m.oakDark, [0, 0, 0], true);
+      const foot = def.y + 0.5;
+      this.shape("cylinder", this.scene, [def.pan.x, (def.pan.y - 0.07 + foot) / 2, 0], [0.3, def.pan.y - 0.07 - foot, 0.3], m.iron, [0, 0, 0], true);
+      this.shape("cone", this.scene, [def.pan.x, def.pan.y - 0.24, 0], [0.62, 0.3, 0.62], m.iron, [180, 0, 0], true);
+      if (!here) continue;
+      // Its breath: two cones on their sides, the tip away from the stove.
+      const outer = this.shape("cone", this.scene, [def.x, def.y, JET_Z], [1, 1, 0.2], m.fire, [0, 0, -out * 90]);
+      const inner = this.shape("cone", this.scene, [def.x, def.y, JET_Z + 0.12], [0.5, 1, 0.1], m.gold, [0, 0, -out * 90]);
+      outer.enabled = false;
+      inner.enabled = false;
+      this.jets.push({ outer, inner, x: def.x, y: def.y });
+    }
+  }
+
   /** A balloon on a string, and the bale tied under it if it has one. */
   private buildBalloons(level: LevelDef, here: boolean): void {
     const m = this.m;
@@ -2535,6 +2600,24 @@ export class Stage {
       gun.ball.enabled = state.ball;
       gun.kick = Math.max(0, gun.kick - dt * 1.1);
       gun.barrel.setLocalPosition(gun.x - gun.ux * gun.kick, gun.y - gun.uy * gun.kick, 0);
+    });
+    game.tilts.forEach((state, index) => this.rockers[index]?.setLocalEulerAngles(0, 0, state.turn * RAD));
+    game.stoves.forEach((state, index) => {
+      const jet = this.jets[index];
+      if (!jet) return;
+      const out = state.def.pan.x < 0 ? 1 : -1;
+      const lit = state.flame > 0;
+      jet.outer.enabled = lit;
+      jet.inner.enabled = lit;
+      if (!lit) return;
+      // Out fast, and then it gutters back.
+      const reach = Math.abs(state.def.reach.x1 - state.def.reach.x0);
+      const long = reach * Math.min(1, (1 - state.flame) * 5) * Math.min(1, state.flame * 2.2) * (0.92 + Math.sin(this.clock * 31) * 0.08);
+      const fat = 1.05 + Math.sin(this.clock * 23) * 0.15;
+      jet.outer.setLocalScale(fat, Math.max(0.05, long), 0.2);
+      jet.outer.setLocalPosition(jet.x + (out * long) / 2, jet.y + 0.1, JET_Z);
+      jet.inner.setLocalScale(fat * 0.5, Math.max(0.05, long * 0.7), 0.1);
+      jet.inner.setLocalPosition(jet.x + (out * long * 0.7) / 2, jet.y + 0.1, JET_Z + 0.12);
     });
     game.dartGuns.forEach((state, index) => {
       const gun = this.popguns[index];
@@ -3268,6 +3351,18 @@ export class Stage {
         this.burst(event.x, event.y, m.hay, 12, 0.45, 3.5);
         this.burst(event.x, event.y, m.hayDark, 6, 0.28, 2.2);
         this.shake = Math.max(this.shake, 0.25);
+        break;
+      case "teeter":
+        // A see-saw floor goes over: dust off the trestle.
+        this.burst(event.x, event.y - 0.5, m.dust, 8, 0.3, 1.8);
+        this.shake = Math.max(this.shake, 0.18);
+        break;
+      case "stoke":
+        // A stove fed: sparks out of its door, and smoke.
+        this.burst(event.x - 0.3, event.y, m.fire, 14, 0.36, 4.2);
+        this.burst(event.x - 0.3, event.y, m.gold, 8, 0.16, 5);
+        this.burst(event.x, event.y + 0.9, m.dust, 8, 0.5, 1.6);
+        this.shake = Math.max(this.shake, 0.3);
         break;
       case "scorch":
         // A bale in a frying pan: up in flame and smoke, and nothing left of it.

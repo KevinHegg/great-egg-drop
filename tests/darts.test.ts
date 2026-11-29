@@ -15,10 +15,11 @@ const ANSWERS: Record<string, Array<[number, number, number]>> = {
     [1, 2, 21],
     [5, -3.2, 18.2],
   ],
-  // The gun twice: before he is off the shelf, and when he is in front of it.
+  // The gun, which pops the balloon in his way and the blue one with it; the stove, to burn the bale the blue one dropped on the see-saw floor; and the gun again.
   "toy-balloon": [
-    [3, -3.2, 18.2],
-    [14, -3.2, 18.2],
+    [7, -3.2, 18.2],
+    [12, 3.2, 17.6],
+    [21, -3.2, 18.2],
   ],
   // The bracket, the first gun, and the second.
   "toy-parcel": [
@@ -75,12 +76,46 @@ test("a dart goes on to the wall with him unless straw stops it: in the Popgun t
   assert.equal(count(fired.did, "balloon"), 2, "and it pops what is in its way");
 });
 
-test("one dart lets go of both bales in the Balloon Seller, and they are his bridges", () => {
+test("in the Balloon Seller the floor is a see-saw: the blue balloon's bale tips it over the gun, and the stove burns the bale away", () => {
   const { level, down } = room("toy-balloon");
-  const early = play(level, [{ at: 3, x: -3.2, y: 18.2 - down, what: "bale" }], true);
-  assert.equal(early.phase, "caught", "he gets as far as the gun, and waits there");
-  assert.equal(count(early.did, "ride"), 0);
-  assert.equal(play(level, [], true).phase, "fried");
+  const gun = (at: number): Tap => ({ at, x: -3.2, y: 18.2 - down, what: "bale" });
+  const stove = (at: number): Tap => ({ at, x: 3.2, y: 17.6 - down, what: "bale" });
+  assert.equal(level.tilts?.length, 1);
+  assert.equal(level.stoves?.length, 1);
+  // Left alone he is stopped by the balloon in his way, out of the dart's reach, and the floor does not move.
+  const alone = play(level, [], true);
+  assert.equal(alone.phase, "caught");
+  assert.equal(count(alone.did, "teeter"), 0);
+  // Whenever the gun is first fired, it pops that balloon and the blue one, and does not pick him up: the floor goes over.
+  for (const at of [0.5, 3, 5.5, 6, 6.5, 7, 8, 9, 11]) {
+    const first = play(level, [gun(at)], true);
+    assert.equal(first.phase, "caught", `fired at ${at}`);
+    assert.equal(count(first.did, "ride"), 0, `fired at ${at}, the dart does not have him`);
+    assert.equal(count(first.did, "teeter"), 1, `fired at ${at}, the floor goes over`);
+  }
+  // With the floor over it the gun fires into the underside of the floor.
+  const under = play(level, [gun(7), gun(12)], true);
+  assert.equal(under.phase, "caught");
+  assert.equal(count(under.did, "ride"), 0);
+  // The stove is no use before there is a bale on the floor to burn.
+  const soon = play(level, [stove(4), gun(7)], true);
+  assert.equal(soon.phase, "caught");
+  assert.equal(count(soon.did, "ash"), 0);
+  // The answer: over, the bale burnt, back, and away.
+  const home = play(level, taps("toy-balloon", down), true);
+  assert.equal(count(home.did, "teeter"), 2);
+  assert.equal(count(home.did, "stoke"), 1);
+  assert.equal(count(home.did, "ash"), 1);
+  assert.equal(count(home.did, "ride"), 1);
+  // A shot wasted on the underside of the floor is the one bale he has to spare.
+  const wasted = play(level, [gun(7), gun(11), stove(14), gun(22)], true);
+  assert.equal(wasted.phase, "home");
+  assert.equal(wasted.balesLeft, 0);
+  // A bale of his own on the far half of the floor tips it as well as the blue one's does; and one on the near half does nothing.
+  assert.equal(count(play(level, [{ at: 6, x: 2, y: 17.2 - down, what: "bale" }], true).did, "teeter"), 1);
+  assert.equal(count(play(level, [{ at: 6, x: -2, y: 17 - down, what: "bale" }], true).did, "teeter"), 0);
+  // The stove takes its bale even at the moment the blue one's is falling past its pan.
+  for (const at of [8.25, 8.5, 8.75]) assert.equal(play(level, [gun(7), stove(at), gun(at + 9)], true).phase, "home", `stove at ${at}`);
 });
 
 test("in One Thing After Another one bale fires both guns", () => {

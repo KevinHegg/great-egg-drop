@@ -403,6 +403,13 @@ export class Sound {
     this.hiss("bandpass", 700, 2200, 0.2, 0.35);
   }
 
+  /** A stove fed: the draught, and the roar of it. */
+  roar(): void {
+    this.hiss("bandpass", 300, 1600, 1.1, 0.8);
+    this.hiss("lowpass", 500, 200, 1.2, 0.5, 0.05);
+    this.tone("sawtooth", 70, 110, 0.9, 0.2);
+  }
+
   /** Into the pan. */
   fry(): void {
     this.hiss("highpass", 3800, 5200, 1.6, 0.35);

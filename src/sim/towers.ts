@@ -647,72 +647,89 @@ const POPGUN_ROOM = nursery({
 
 // ---------------------------------------------------------------- 2. The Balloon Seller
 
-/** The straw shelf under the hatch, which falls to the right and stops short of the middle of the room. */
+/** The straw shelf under the hatch, which falls to the right and stops well short of the middle of the room. */
 const stallAt = (x: number): number => 27.5 - 0.13 * (x + 4);
-const STALL_END = 0.4;
-/** The floor: straw from the right wall, which falls to the toy chest, with two gaps in it over two pans. */
-const sellAt = (x: number): number => 15.2 + 0.3 * (x - CHEST.x);
+const STALL_END = -1.5;
+/**
+ * The floor, which is a see-saw: one plank of straw on a trestle. It lies with its left end
+ * down, at the foot of the toy chest, until there is a bale on its right half.
+ */
+const SEESAW = { x: 0.1, y: 16.1, left: 3, right: 3, thick: 0.4, slope: 0.3, crawl: 0.9 };
+/** How high its top is, lying left end down. */
+const sellAt = (x: number): number => SEESAW.y + SEESAW.slope * (x - SEESAW.x);
 const SELL_GUN = { x: CHEST.x + 0.33, y: 15.71, aim: UP, pan: { x: -3.2, y: 17.8, w: 1.2 } };
 const sellLine = (x: number): number => SELL_GUN.y + (x - SELL_GUN.x);
-const FAR_GAP = breach(sellAt, 0.3, 0.6);
-const NEAR_GAP = breach(sellAt, 0.3, -1.2);
 /** The roost, on a shelf on the far wall, where the dart ends up: its floor is this high. */
 const PERCH = { x0: 2.5, y: 19 };
+/** The balloon in his way, low over the floor and on the gun's line: he can get no further until it is popped. */
+const IN_THE_WAY = { x: -0.6, y: sellLine(-0.6) - 0.63, r: 0.5 };
+/** The blue one, further up the same line, and the bale on a long string under it: over the far half of the floor. */
+const BLUE = { x: 2.2, y: sellLine(2.2) + 0.27, r: 0.45, drop: 2.1 };
+/** The stove against the far wall, at the low end of the floor when it has gone over; and its gold pan, on the wall over it. */
+const STOVE = { x0: 3.2, top: 16.4, pan: { x: 3.53, y: 17.1, w: 0.84 } };
 
 /**
- * The second room: a dart pops what is in its way, and a balloon lets go of what it is
- * holding. Two bales hang from two balloons over the two gaps in the floor, and the gun's
- * line is through both. Fired before he gets to them, while he is still wallowing along the
- * shelf at the top, it puts both bridges down with one bale. Fired again when he is in front
- * of it, it takes him up the same line to the roost.
+ * The second room: a dart pops everything on its line, wanted or not. A balloon low over the
+ * floor is in his way, and only the gun can pop it: but the blue one is on the same line, and
+ * what the blue one is holding is a bale, over the far end of the floor. The floor is a
+ * see-saw. With that bale on it, it goes over: the near end comes up over the gun, which can
+ * now fire only into the underside of it, and he wallows away down the other side and fetches
+ * up against the bale. A bale on the stove's gold pan burns the one on the floor, the floor
+ * comes back, he comes back with it, and the gun takes him to the roost.
+ *
+ * The user, of the room as it was (two bridges dropped by one dart, then the same gun again):
+ * "way too simple. You basically fire the pop gun twice ... the plank at the bottom could be a
+ * lever and the blue balloon might cause it to go up so that the pop gun is firing at the
+ * bottom of the plank and can't push the egg into the nest, and then maybe on the right side
+ * you could have one of those fuel tanks where you need to feed it a bale and that would burn
+ * the bale and allow the lever to fall down, teeter-totter, to the other side ... One more
+ * challenge, probably between what is now the first pop and the last pop."
  */
 const BALLOON_ROOM = nursery({
   key: "toy-balloon",
   name: "The Balloon Seller",
   start: { x: -3.2, y: 30.2 },
   shove: 0,
-  bales: 3,
+  bales: 4,
   spare: 1,
   blocks: [
     slab(-4, stallAt(-4), STALL_END, stallAt(STALL_END), 0.3, "bed", true),
     box(-4, FLOOR, CHEST.x, CHEST.top, "wood"),
-    slab(CHEST.x, sellAt(CHEST.x), NEAR_GAP.low, sellAt(NEAR_GAP.low), 0.4, "bed", true),
-    ...NEAR_GAP.blocks,
-    slab(NEAR_GAP.high, sellAt(NEAR_GAP.high), FAR_GAP.low, sellAt(FAR_GAP.low), 0.4, "bed", true),
-    ...FAR_GAP.blocks,
-    slab(FAR_GAP.high, sellAt(FAR_GAP.high), 4, sellAt(4), 0.4, "bed", true),
+    // The trestle the floor turns on.
+    box(SEESAW.x - 0.25, FLOOR, SEESAW.x + 0.25, SEESAW.y - SEESAW.thick - 0.1, "wood"),
+    // The stove.
+    box(STOVE.x0, FLOOR, 4, STOVE.top, "stone"),
     // The roost on its shelf: the dart comes in over the kerb and stops in the straw at the back.
     box(PERCH.x0, PERCH.y - 0.2, 4, PERCH.y, "wood"),
     box(PERCH.x0, PERCH.y, 4, PERCH.y + 0.5, "nest", true),
     box(PERCH.x0, PERCH.y + 0.5, PERCH.x0 + 0.3, PERCH.y + 1, "nest", true),
     box(3.7, PERCH.y + 0.5, 4, PERCH.y + 3.8, "nest", true),
   ],
-  mats: [
-    { x0: -4, y0: stallAt(-4), x1: STALL_END, y1: stallAt(STALL_END), crawl: 0.6 },
-    { x0: 4, y0: sellAt(4), x1: CHEST.x, y1: sellAt(CHEST.x), crawl: 0.9 },
-  ],
+  mats: [{ x0: -4, y0: stallAt(-4), x1: STALL_END, y1: stallAt(STALL_END), crawl: 0.6 }],
+  tilts: [SEESAW],
+  stoves: [{ x: STOVE.x0, y: STOVE.top - 0.5, pan: STOVE.pan, reach: { x0: 0.5, y0: FLOOR, x1: STOVE.x0 + 0.1, y1: 17.9 } }],
   darts: [SELL_GUN],
   balloons: [
-    { x: -1.2, y: sellLine(-1.2) + 0.45, r: 0.5, bale: true, tilt: Math.atan(0.3) },
-    { x: 0.6, y: sellLine(0.6) + 0.3, r: 0.5, bale: true, tilt: Math.atan(0.3) },
-    // Two more for the look of the thing, where he does not come down.
-    { x: -0.3, y: sellLine(-0.3) - 0.3, r: 0.42 },
-    { x: 3, y: sellLine(3) + 0.3, r: 0.42 },
+    { x: IN_THE_WAY.x, y: IN_THE_WAY.y, r: IN_THE_WAY.r },
+    { x: BLUE.x, y: BLUE.y, r: BLUE.r, bale: true, drop: BLUE.drop },
+    // And more for the look of the thing.
+    { x: -2.6, y: 22.4, r: 0.4 },
+    { x: 1.4, y: 25.6, r: 0.42 },
+    { x: 2.9, y: 27.2, r: 0.38 },
   ],
-  pits: [NEAR_GAP.pit, FAR_GAP.pit],
+  pits: [],
   sockets: [
     { x: SELL_GUN.pan.x, y0: SELL_GUN.pan.y - 0.6, y1: SELL_GUN.pan.y + 1.4, reach: 1, seat: { y: SELL_GUN.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
-    NEAR_GAP.socket,
-    FAR_GAP.socket,
+    { x: 3.2, y0: STOVE.pan.y - 0.3, y1: STOVE.pan.y + 1.1, reach: 0.9, seat: { y: STOVE.pan.y + BALE_H / 2 + 0.03, turn: 0 }, sure: true },
   ],
   nest: { x0: PERCH.x0 + 0.3, x1: 3.7, y0: PERCH.y + 0.4, y1: PERCH.y + 1.9 },
   words: {
-    opening: "A dart pops a balloon, and a balloon lets go of what it was holding",
-    map: "Two balloons, each with a bale",
+    opening: "A dart pops every balloon on its line, and the floor is a see-saw",
+    map: "A see-saw floor, and a stove",
     sign: "balloon",
-    fried: "The bales for those gaps are hanging over them. One dart, before he gets there, lets both of them go.",
+    fried: "He went into the fire.",
     broken: "He came down hard on something that was not straw.",
-    caught: "He is waiting in front of the gun. It fires as often as there is a bale for its pan.",
+    caught: "The bale on the far end of the floor is holding it over, and the gun is under it. A bale on the stove's gold pan burns that one away.",
   },
 });
 

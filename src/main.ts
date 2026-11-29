@@ -695,6 +695,12 @@ function narrate(event: GameEvent, current: Game): void {
     case "scorch":
       sound.sizzle();
       break;
+    case "teeter":
+      sound.seesaw();
+      break;
+    case "stoke":
+      sound.roar();
+      break;
     case "shot":
       sound.cannon();
       sound.boom(true);

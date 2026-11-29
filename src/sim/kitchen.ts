@@ -52,6 +52,12 @@ const DART_CLEAR = 0.9;
 export const DART_CATCH = 4;
 /** How fast a loose bale goes off when a dart with nobody on it hits it: as fast as the dart was going. */
 export const DART_KNOCK = 13;
+/** How fast a see-saw floor goes over, radians a second; how long a stove breathes fire; and how long a bale it has lit takes to burn. */
+const TEETER = 0.9;
+/** How long a bale has to have been on a see-saw, or off it, before the see-saw takes any notice. */
+const TEETER_SURE = 0.2;
+export const FLAME = 1.2;
+export const SINGE = 2.5;
 /** How long he can hang in a wind tower's wind without going up or down before he counts as stuck in it, seconds. */
 const HOVER_PINNED = 1.5;
 /** Seconds in a cage before the hook has him out of it. There is no way out of a cage. */
@@ -319,6 +325,8 @@ export interface SocketDef {
   y1: number;
   reach: number;
   seat?: { y: number; turn: number };
+  /** The seat is a pan that eats its bale, so it is never taken: a bale goes to it whatever is passing at the moment. */
+  sure?: boolean;
 }
 
 /**
@@ -601,6 +609,34 @@ export interface DartDef {
   pan: { x: number; y: number; w: number };
 }
 /**
+ * A floor that is a see-saw: one long plank of straw on a pivot. It lies with its left end
+ * down until a loose bale is on its right half, and then it goes over; take the bale away and
+ * it comes back. He wallows down it, whichever way down is.
+ */
+export interface TiltDef {
+  /** The pivot, which is a point on the top face of the plank. */
+  x: number;
+  y: number;
+  /** How far the plank runs to each side of the pivot, and how thick it is. */
+  left: number;
+  right: number;
+  thick: number;
+  /** How steeply it lies, as a fall per metre: the same either way. */
+  slope: number;
+  crawl: number;
+}
+/**
+ * A stove with a gold pan. A bale on the pan and it breathes fire over `reach` for a moment:
+ * every loose bale there is alight, and is ash in `SINGE` seconds.
+ */
+export interface StoveDef {
+  /** Its mouth. */
+  x: number;
+  y: number;
+  pan: { x: number; y: number; w: number };
+  reach: { x0: number; y0: number; x1: number; y1: number };
+}
+/**
  * A balloon on a string: soft, a little springy, and in the way, until a dart pops it. One
  * with a bale tied under it lets the bale fall when it goes.
  */
@@ -781,6 +817,9 @@ export interface LevelDef {
    * player's watch than it was.
    */
   patience?: number;
+  /** See-saw floors and stoves: a tower's parts, off everywhere else. */
+  tilts?: TiltDef[];
+  stoves?: StoveDef[];
   /**
    * What is said about the room, where the room says it for itself: the line it opens with,
    * what the map calls it and which sign it has there, and what the card says when he is fried,
@@ -972,6 +1011,8 @@ export function lowered(level: LevelDef, by: number): LevelDef {
     ...(level.darts ? { darts: level.darts.map((gun) => ({ ...gun, y: gun.y - by, pan: { ...gun.pan, y: gun.pan.y - by } })) } : {}),
     ...(level.balloons ? { balloons: level.balloons.map((each) => ({ ...each, y: each.y - by })) } : {}),
     ...(level.laid ? { laid: level.laid.map((each) => ({ ...each, y: each.y - by })) } : {}),
+    ...(level.tilts ? { tilts: level.tilts.map((each) => ({ ...each, y: each.y - by })) } : {}),
+    ...(level.stoves ? { stoves: level.stoves.map((each) => ({ ...each, y: each.y - by, pan: { ...each.pan, y: each.pan.y - by }, reach: { ...each.reach, y0: each.reach.y0 - by, y1: each.reach.y1 - by } })) } : {}),
     cats: level.cats.map((cat) => ({ ...cat, y: cat.y - by, y0: cat.y0 - by, y1: cat.y1 - by })),
     switches: level.switches.map((each) => ({ ...each, y: each.y - by })),
     fans: level.fans.map((fan) => ({ ...fan, y: fan.y - by, ...(fan.pan ? { pan: { ...fan.pan, y: fan.pan.y - by } } : {}) })),
@@ -1010,6 +1051,7 @@ export function lowered(level: LevelDef, by: number): LevelDef {
       y1: socket.y1 - by,
       reach: socket.reach,
       ...(socket.seat ? { seat: { y: socket.seat.y - by, turn: socket.seat.turn } } : {}),
+      ...(socket.sure ? { sure: true } : {}),
     })),
     nest: { x0: level.nest.x0, x1: level.nest.x1, y0: level.nest.y0 - by, y1: level.nest.y1 - by },
   };
@@ -2903,6 +2945,8 @@ export type GameEvent =
   | { type: "balloon"; bale: boolean; x: number; y: number }
   | { type: "clout"; id: number; x: number; y: number }
   | { type: "scorch"; id: number; x: number; y: number }
+  | { type: "teeter"; laden: boolean; x: number; y: number }
+  | { type: "stoke"; x: number; y: number }
   | { type: "crate"; bales: number; by: "ball" | "egg"; x: number; y: number }
   | { type: "tip"; pours: "lime" | "gold"; x: number; y: number }
   | { type: "mend"; cracks: number; x: number; y: number }
@@ -3129,6 +3173,10 @@ export class Game {
   private readonly spent: Array<{ x: number; y: number; turn: number }> = [];
   private readonly bladders: Array<{ def: BalloonDef; collider: RAPIER.Collider | null; load: RAPIER.Collider | null }> = [];
   private readonly rubber = new Set<number>();
+  private readonly rockers: Array<{ def: TiltDef; body: RAPIER.RigidBody; turn: number; laden: boolean; since: number }> = [];
+  private readonly ovens: Array<{ def: StoveDef; pan: RAPIER.Collider; firedAt: number }> = [];
+  /** The bales a stove has set alight. */
+  private readonly singed = new Set<Bale>();
   private nextPin = 1;
   private riding = false;
   /** Each crate, while it hangs. */
@@ -3515,6 +3563,20 @@ export class Game {
       this.soft.add(plate.handle);
       this.guns.push({ def, pan: this.plate(def.pan), u, length, ball: true, firedAt: -1 });
     }
+    for (const def of level.tilts ?? []) {
+      const rest = Math.atan(def.slope);
+      const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(def.x, def.y, 0).setRotation(quat(rest)));
+      const pad = this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid((def.left + def.right) / 2, def.thick / 2, 1)
+          .setTranslation((def.right - def.left) / 2, -def.thick / 2, 0)
+          .setFriction(1)
+          .setRestitution(0),
+        body,
+      );
+      this.soft.add(pad.handle);
+      this.rockers.push({ def, body, turn: rest, laden: false, since: 0 });
+    }
+    for (const def of level.stoves ?? []) this.ovens.push({ def, pan: this.plate(def.pan), firedAt: -1 });
     for (const def of level.darts ?? []) {
       this.darters.push({ def, pan: this.plate(def.pan), u: { x: Math.cos(def.aim), y: Math.sin(def.aim) }, firedAt: -1 });
     }
@@ -3710,6 +3772,16 @@ export class Game {
   }
 
   /** Each balloon, and whether it is still one. */
+  /** Each see-saw floor: how it lies now, radians (more than nothing is left end down). */
+  get tilts(): Array<{ def: TiltDef; turn: number; laden: boolean }> {
+    return this.rockers.map((each) => ({ def: each.def, turn: each.turn, laden: each.laden }));
+  }
+
+  /** Each stove: how much of its breath of fire is left, 1 to 0. */
+  get stoves(): Array<{ def: StoveDef; flame: number }> {
+    return this.ovens.map((each) => ({ def: each.def, flame: each.firedAt < 0 ? 0 : Math.max(0, 1 - (this.time - each.firedAt) / FLAME) }));
+  }
+
   get balloons(): Array<{ def: BalloonDef; whole: boolean }> {
     return this.bladders.map((each) => ({ def: each.def, whole: each.collider !== null }));
   }
@@ -3963,7 +4035,7 @@ export class Game {
     }
     for (const socket of level.sockets) {
       if (Math.abs(x - socket.x) > socket.reach || y < socket.y0 || y > socket.y1) continue;
-      if (socket.seat && this.free(socket.x, socket.seat.y, socket.seat.turn)) return { x: socket.x, y: socket.seat.y, turn: socket.seat.turn };
+      if (socket.seat && (socket.sure || this.free(socket.x, socket.seat.y, socket.seat.turn))) return { x: socket.x, y: socket.seat.y, turn: socket.seat.turn };
       return { x: socket.x, y: this.lifted(socket.x, ay), turn: 0 };
     }
     for (const mill of this.mills) {
@@ -4097,6 +4169,8 @@ export class Game {
     this.blow();
     this.toast();
     this.fire();
+    this.teeter();
+    this.stoke();
     this.shoot();
     this.fuse();
     this.rain();
@@ -4903,6 +4977,77 @@ export class Game {
    * speed, and nothing pulls it down. Balloons it pops; him it takes with it; and the first
    * solid thing stops it, straw too.
    */
+  /** Where something is on a see-saw floor: how far along it from the pivot, and how far above its top face. */
+  private onRocker(rocker: { def: TiltDef; turn: number }, at: { x: number; y: number }): { along: number; up: number } {
+    const cos = Math.cos(rocker.turn);
+    const sin = Math.sin(rocker.turn);
+    return { along: (at.x - rocker.def.x) * cos + (at.y - rocker.def.y) * sin, up: (at.y - rocker.def.y) * cos - (at.x - rocker.def.x) * sin };
+  }
+
+  /** A see-saw floor goes over when there is a loose bale on its right half, and comes back when there is not. */
+  private teeter(): void {
+    for (const rocker of this.rockers) {
+      const def = rocker.def;
+      const now = this.live.some((bale) => {
+        if (!bale.body.isDynamic() || bale.held) return false;
+        const q = this.onRocker(rocker, bale.body.translation());
+        return q.along > 0.3 && q.along < def.right && q.up > 0 && q.up < 0.8;
+      });
+      // A bale on its way past is not a bale on the floor: it has to have been there a moment.
+      rocker.since = now === rocker.laden ? 0 : rocker.since + STEP;
+      const laden = rocker.since >= TEETER_SURE ? now : rocker.laden;
+      if (laden !== rocker.laden) {
+        rocker.laden = laden;
+        rocker.since = 0;
+        this.events.push({ type: "teeter", laden, x: def.x, y: def.y });
+        // What he was waiting for has happened, one way or the other: the hook starts again.
+        this.idle = 0;
+        this.warned = false;
+      }
+      const want = (laden ? -1 : 1) * Math.atan(def.slope);
+      const most = TEETER * STEP;
+      const next = rocker.turn + Math.max(-most, Math.min(most, want - rocker.turn));
+      if (next === rocker.turn) continue;
+      rocker.turn = next;
+      rocker.body.setNextKinematicRotation(quat(next));
+    }
+  }
+
+  /** A bale on a stove's pan is gone, and the stove breathes fire: what loose straw is in front of it is alight, and then ash. */
+  private stoke(): void {
+    for (const oven of this.ovens) {
+      const fuel = this.pressed(oven.pan);
+      if (fuel) {
+        this.scrap(fuel);
+        oven.firedAt = this.time;
+        this.events.push({ type: "stoke", x: oven.def.x, y: oven.def.y });
+      }
+      if (oven.firedAt < 0 || this.time > oven.firedAt + FLAME) continue;
+      const reach = oven.def.reach;
+      for (const bale of this.live) {
+        if (!bale.body.isDynamic() || bale.held || bale.lit >= 0) continue;
+        const at = bale.body.translation();
+        if (at.x < reach.x0 || at.x > reach.x1 || at.y < reach.y0 || at.y > reach.y1) continue;
+        bale.lit = this.time;
+        this.singed.add(bale);
+        this.events.push({ type: "kindle", id: bale.id, kettle: false, x: at.x, y: at.y });
+        // Something is being done about where he is: the hook starts again.
+        this.idle = 0;
+        this.warned = false;
+      }
+    }
+    for (const bale of [...this.singed]) {
+      if (!this.live.includes(bale)) {
+        this.singed.delete(bale);
+      } else if (this.time >= bale.lit + SINGE) {
+        const at = bale.body.translation();
+        this.events.push({ type: "ash", id: bale.id, x: at.x, y: at.y });
+        this.scrap(bale);
+        this.singed.delete(bale);
+      }
+    }
+  }
+
   private shoot(): void {
     for (const gun of this.darters) {
       const bale = this.pressed(gun.pan);
@@ -5441,6 +5586,16 @@ export class Game {
       this.eggBody.setAngvel({ x: 0, y: 0, z: (-way * mat.crawl) / EGG.wide }, true);
       this.softUntil = Math.max(this.softUntil, this.time + SOFT_GRACE);
     }
+    // A see-saw floor is a feather bed too, and down is whichever end is down.
+    for (const rocker of this.rockers) {
+      const q = this.onRocker(rocker, p);
+      if (q.along < -rocker.def.left - 0.05 || q.along > rocker.def.right + 0.05 || q.up < 0.2 || q.up > 0.85 || Math.abs(rocker.turn) < 0.04) continue;
+      const way = rocker.turn > 0 ? -1 : 1;
+      const v = this.eggBody.linvel();
+      this.eggBody.setLinvel({ x: way * rocker.def.crawl, y: Math.min(v.y, 0.5), z: 0 }, true);
+      this.eggBody.setAngvel({ x: 0, y: 0, z: (-way * rocker.def.crawl) / EGG.wide }, true);
+      this.softUntil = Math.max(this.softUntil, this.time + SOFT_GRACE);
+    }
     // A bale stuck in treacle is sticky on top as well: he goes down it at a crawl, and off its low end.
     for (const bale of this.live) {
       if (!bale.stuck) continue;
@@ -5644,6 +5799,12 @@ export class Game {
       this.darters.some((gun) => {
         const along = (p.x - gun.def.x) * gun.u.x + (p.y - gun.def.y) * gun.u.y;
         return along > -0.5 && Math.abs((p.x - gun.def.x) * gun.u.y - (p.y - gun.def.y) * gun.u.x) < 0.9;
+      }) ||
+      // On a see-saw floor that a bale is holding down he is waiting for the bale to be got rid of.
+      this.rockers.some((rocker) => {
+        if (!rocker.laden) return false;
+        const q = this.onRocker(rocker, p);
+        return q.along > -rocker.def.left && q.along < rocker.def.right + 0.5 && q.up > 0 && q.up < 1.6;
       }) ||
       // On a bale that was lying in the room he is waiting for it to be shot out from under him.
       this.live.some((bale) => {

@@ -629,6 +629,24 @@ them in passing; they are kept as they were on purpose.
     at it, and so does a bale shot that way, which then lies jammed between the stand and
     the cup (the gap is 1.4 m and a bale is 1.6). That jam is how the bale "blocks the way".
     Keep the gap narrower than a bale if the stand or the cup is moved.
+  - The Balloon Seller's floor is a see-saw (`LevelDef.tilts`) and it is **not** weighed: it
+    is a kinematic plank that goes over when a loose bale has been on its far half for a
+    fifth of a second (`TEETER_SURE`), and back when there is none. A bale on the near half
+    does nothing, by rule. Do not make it a free body: nothing else in the room would be
+    repeatable.
+  - What stops him short of that room's gun is a balloon, and where it stops him matters:
+    held against a balloon nearer the gun he was within a dart's reach of the line
+    (`EGG.sharp + 0.1`), and the first dart took him home, one bale. He is stopped where the
+    line is 1.3 m over him. If the balloon, the gun or the floor's slope is moved, run
+    `scripts/cheap.ts` and the "does not pick him up" test again.
+  - A stove's pan eats its bale, so its socket is `sure`: a bale goes to its seat whatever
+    is passing. Without that, a throw at the stove in the half second the blue balloon's
+    bale was falling past the pan was sent up out of the way, into the roost.
+  - What hangs from a balloon is a fixed thing until the balloon is popped: keep it clear of
+    any pan's seat (the stove's is 0.17 m under it) and of the roost's shelf, which it read
+    as part of when it hung against it.
+  - A stove's door is on its front as well as its side: the room is looked at from the front,
+    and a door in the side of a block is a line.
   - A bale shot into a hung pan only bounced off it and lay on the floor: `PitDef.burns` is
     what makes it burn. Give it to any pan a knocked bale is meant to end in.
   - He does not sit still on a flat feather bed either: he rocks about on it. Give a bed he
