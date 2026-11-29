@@ -40,8 +40,11 @@ properly, `?room=8` to open it at the eighth room, or `?run` to start the Great 
 - A few bales a room: from two to six, counted at the bottom left while he is on his way down.
   Nothing is drawn over the top of the room. **R** starts the room again, and so
   does the card at the end of a go; **♪** on a card (or **M**) mutes the sound.
-- The button beside it is **the map**: the whole house in section, every room with its stars
-  and what it has in it, and where he is. A room he has been got to can be started from there.
+- The button beside it is **the map**: every room of the house in a list, each with its sign
+  (one thing that is in it: the cat, the water wheel, the boxing glove), its stars, and an
+  arrow at the one he is in. A room he has been got to can be started from there, and **Menu**
+  under it is the way out of the kitchen, back to the front card. Nothing is lost by leaving:
+  **Continue** on the front card goes back in at the lowest roost he has been got to.
 - At the top of a room he sits on a hatch until you let him go, so there is time to look
   the room over first. That is so after every go, and not only the first: a do-over waits
   for **Let him go** as well.

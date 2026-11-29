@@ -483,8 +483,18 @@ them in passing; they are kept as they were on purpose.
       `casks` and `kegs` were already the Cellar's barrel.
 - Blocks with the look `bare` collide and are not drawn: the machine they belong to draws them.
 - New rooms have no mines, on purpose: the user said a thing repeated loses its surprise.
-- The map (`drawMap` in `src/main.ts`) is drawn from the `LevelDef`s, so a new room is on it
-  without being asked. `?room=n` opens the house at room n and takes it as reached.
+- The map (`drawMap` in `src/main.ts`) is a row for each of `LEVELS`, so a new room is on it
+  without being asked; but its sign is not: a new room wants an entry in `SIGN`, a small
+  picture on a square of 32 of one thing in it that no other room has. There used to be a
+  schematic of the whole house down the left of the map, drawn from the `LevelDef`s. The
+  user, on a phone: "the schematics next to each floor label on the floor map is confusing.
+  Let's use something else like maybe one of the elements on that floor". `?room=n` opens
+  the house at room n and takes it as reached.
+- The way out of the kitchen is **Menu** on the map (`leave()`), where a run has Give up. The
+  user: "Once the player is in the kitchen, there is no way out without reloading the app."
+  It does not ask, because nothing is lost. And the front card's way back in says "Continue",
+  with the room's name, at the user's asking: it used to say "From the roost above the Yard".
+  The card after a fall still says "Again, from the roost": they did not point at that one.
 - A bale that bursts under him goes on breaking his fall for `STRAW_GRACE`: without that, he
   dropped through the place where it had been and cracked on the floor he had just been
   saved from.

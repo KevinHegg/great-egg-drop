@@ -470,7 +470,7 @@ function anotherEgg(): void {
   show("run");
 }
 
-/** Out of the Great Egg Run, and back to the card at the front of the house. */
+/** Out of the kitchen or the Great Egg Run, and back to the card at the front of the house. */
 function leave(): void {
   run = null;
   fresh(0);
@@ -489,6 +489,10 @@ function drawTitle(): void {
   const shut = $("one-shut");
   shut.hidden = saved.runOpen;
   const done = LEVELS.filter((level) => (saved.stars[level.key] ?? 0) > 0).length;
+  // And the way back in to where he had got to.
+  const resume = $("resume");
+  resume.hidden = saved.reached === 0;
+  resume.textContent = `Continue · ${LEVELS[saved.reached]!.name}`;
   shut.textContent = `Opens when he is home: all ${LEVELS.length} rooms, with any stars. ${done === 0 ? "None done yet." : `${done} done.`}`;
 }
 
@@ -1616,117 +1620,60 @@ host.addEventListener("pointercancel", () => {
 
 // ------------------------------------------------------------------ the map
 
-const SVG = "http://www.w3.org/2000/svg";
-const MAP_INK: Record<string, string> = { stone: "#8d8a84", wood: "#7a4e22", board: "#7a4e22", iron: "#33333a", bed: "#e0a92a", nest: "#e0a92a" };
-
-function mark(parent: Element, name: string, attributes: Record<string, string | number>): SVGElement {
-  const element = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
-  parent.append(element);
-  return element;
-}
-
-/** One room of the house in section: its shelves and straw, what it has in it, the pans and the hen. */
-function drawRoom(g: Element, level: LevelDef, index: number): void {
-  const line = { fill: "none", "stroke-linecap": "butt", "vector-effect": "non-scaling-stroke" };
-  mark(g, "rect", { x: -4.4, y: level.bottom, width: 8.8, height: level.top - level.bottom, fill: index === room ? "#f6ecd0" : index <= saved.reached ? "#e9dcb8" : "#cdbf9d" });
-  for (const tank of level.tanks) mark(g, "rect", { x: tank.x0, y: tank.floor, width: tank.x1 - tank.x0, height: tank.weir - tank.floor, fill: "#9cc0ee" });
-  for (const lift of level.lifts) {
-    mark(g, "rect", { x: lift.x - lift.half - 0.15, y: lift.floor - 0.35, width: lift.half * 2 + 0.3, height: lift.head - lift.floor + 0.35, fill: "#b9a57c" });
-    mark(g, "rect", { x: lift.x - lift.half, y: lift.floor, width: lift.half * 2, height: lift.tall, fill: "#7a4e22" });
-  }
-  for (const block of level.blocks) {
-    if (block.look === "wall" || block.look === "bare") continue;
-    const ink = MAP_INK[block.look] ?? "#8d8a84";
-    if (block.h <= 0.6 && block.w > block.h) {
-      const dx = (Math.cos(block.turn) * block.w) / 2;
-      const dy = (Math.sin(block.turn) * block.w) / 2;
-      mark(g, "line", { ...line, x1: block.x - dx, y1: block.y - dy, x2: block.x + dx, y2: block.y + dy, stroke: ink, "stroke-width": 2.4 });
-    } else {
-      mark(g, "rect", { x: block.x - block.w / 2, y: block.y - block.h / 2, width: block.w, height: block.h, fill: ink });
-    }
-  }
-  for (const saw of level.seesaws) {
-    mark(g, "line", { ...line, x1: saw.x - saw.side * saw.load, y1: saw.y, x2: saw.x + saw.side * saw.seat, y2: saw.y, stroke: "#4a2f14", "stroke-width": 2.4 });
-    mark(g, "line", { ...line, x1: saw.x - saw.side * saw.load, y1: saw.y, x2: saw.x - saw.side * (saw.load - 0.9), y2: saw.y, stroke: "#e9ac22", "stroke-width": 3.4 });
-  }
-  for (const wheel of level.wheels) {
-    mark(g, "ellipse", { ...line, cx: wheel.x, cy: wheel.y, rx: wheel.r, ry: wheel.r, stroke: "#24439a", "stroke-width": 2.4 });
-    if (!wheel.jam) continue;
-    // The shelf that has it jammed, the rocket under that, and the rocket's pan.
-    const { plank, pan, rocket } = wheel.jam;
-    mark(g, "line", { ...line, x1: plank.x0, y1: plank.y0, x2: plank.x1, y2: plank.y1, stroke: MAP_INK.wood!, "stroke-width": 2.4 });
-    mark(g, "line", { ...line, x1: pan.x - pan.w / 2, y1: pan.y, x2: pan.x + pan.w / 2, y2: pan.y, stroke: "#e9ac22", "stroke-width": 3.4 });
-    mark(g, "ellipse", { cx: rocket.x, cy: rocket.y, rx: 0.5, ry: 0.22, fill: "#cf3420" });
-  }
-  for (const door of level.doors) mark(g, "ellipse", { ...line, cx: door.x, cy: door.y, rx: door.r, ry: door.r, stroke: "#4a2f14", "stroke-width": 2.4 });
-  for (const barrel of level.barrels) mark(g, "ellipse", { cx: barrel.x, cy: barrel.y, rx: barrel.r, ry: barrel.r, fill: "#7a4e22" });
-  for (const pit of level.pits) mark(g, "rect", { x: pit.x - pit.w / 2, y: pit.pan - 0.5, width: pit.w, height: 0.9, fill: "#cf3420" });
-  // Embers, a kettle, jellies and a pie.
-  for (const hearth of level.hearths) {
-    const dx = (Math.cos(hearth.turn) * hearth.w) / 2;
-    const dy = (Math.sin(hearth.turn) * hearth.w) / 2;
-    mark(g, "line", { ...line, x1: hearth.x - dx, y1: hearth.y - dy, x2: hearth.x + dx, y2: hearth.y + dy, stroke: "#e2571c", "stroke-width": 3.4 });
-  }
-  for (const kettle of level.kettles) mark(g, "ellipse", { cx: kettle.x, cy: kettle.y - 0.9, rx: 0.95, ry: 0.95, fill: "#b5651d" });
-  level.jellies.forEach((jelly, each) => mark(g, "ellipse", { cx: jelly.x, cy: jelly.y - 0.3, rx: jelly.w / 2, ry: 0.55, fill: ["#d8283c", "#5fb84a", "#8a4fc0"][each % 3]! }));
-  for (const pie of level.pies) {
-    mark(g, "rect", { x: pie.x - pie.w / 2 - 0.15, y: pie.y - pie.deep, width: pie.w + 0.3, height: pie.deep, fill: "#24439a" });
-    mark(g, "ellipse", { cx: pie.x, cy: pie.y, rx: pie.w / 2, ry: 0.4, fill: "#c98a3a" });
-  }
-  // Boxing gloves, the egg trap, and where the sky falls.
-  for (const glove of level.gloves) {
-    mark(g, "rect", { x: Math.min(glove.x, glove.x - glove.side * 0.7), y: glove.y - 0.6, width: 0.7, height: 1.2, fill: "#4a2f14" });
-    mark(g, "ellipse", { cx: glove.x + glove.side * 0.55, cy: glove.y, rx: 0.55, ry: 0.75, fill: "#cf3420" });
-  }
-  for (const trap of level.traps) {
-    mark(g, "line", { ...line, x1: trap.x0, y1: trap.y0, x2: trap.x0 - 0.5, y2: trap.y0 + 1.8, stroke: "#33333a", "stroke-width": 2 });
-    mark(g, "ellipse", { cx: (trap.x0 + trap.x1) / 2, cy: trap.floor + 0.9, rx: 0.6, ry: 1, fill: "#e9c04a", stroke: "#1d1512", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
-  }
-  for (const cat of level.cats) {
-    mark(g, "ellipse", { cx: cat.x, cy: cat.y + 0.55, rx: 0.8, ry: 0.55, fill: "#26242b" });
-    mark(g, "path", { d: `M${cat.x - 0.75} ${cat.y + 0.8} l0.15 0.75 l0.3 -0.5 l0.3 0.5 l0.15 -0.75 z`, fill: "#26242b" });
-  }
-  for (const sky of level.skies) {
-    mark(g, "line", { ...line, x1: sky.x, y1: level.top - 0.4, x2: sky.x, y2: level.top - 4.2, stroke: "#33333a", "stroke-width": 1.4, "stroke-dasharray": "3 3" });
-    mark(g, "rect", { x: sky.x - 0.45, y: level.top - 5.4, width: 0.9, height: 1.2, fill: "#b5651d" });
-  }
-  for (const each of level.switches) mark(g, "rect", { x: each.side < 0 ? each.x - 0.5 : each.x, y: each.y - 0.5, width: 0.5, height: 1, fill: "#e9ac22", stroke: "#1d1512", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
-  for (const fan of level.fans) {
-    mark(g, "ellipse", { cx: fan.x + fan.side * 0.2, cy: fan.y, rx: 0.45, ry: 0.95, fill: "#33333a" });
-    mark(g, "line", { ...line, x1: fan.x + fan.side * 0.9, y1: fan.y, x2: fan.x + fan.side * 3.4, y2: fan.y, stroke: "#33333a", "stroke-width": 1.4, "stroke-dasharray": "3 3" });
-  }
-  // A toaster, a cannon and its crate, and a wall of treacle.
-  for (const rack of level.toasters) {
-    mark(g, "rect", { x: rack.x - rack.w / 2 - 0.2, y: rack.floor - 0.6, width: rack.w + 0.4, height: rack.rim - rack.floor + 0.6, fill: "#b5651d" });
-    mark(g, "rect", { x: rack.x - rack.w / 2, y: rack.floor, width: rack.w, height: rack.rim - rack.floor + 0.1, fill: "#1d1512" });
-  }
-  for (const gun of level.cannons) {
-    mark(g, "line", { ...line, x1: gun.breech.x - 0.4, y1: gun.breech.y, x2: gun.muzzle.x, y2: gun.muzzle.y, stroke: "#33333a", "stroke-width": 7 });
-    mark(g, "line", { ...line, x1: gun.muzzle.x + 0.5, y1: gun.muzzle.y + 0.18, x2: gun.muzzle.x + 3, y2: gun.muzzle.y + 1.08, stroke: "#33333a", "stroke-width": 1.4, "stroke-dasharray": "3 3" });
-  }
-  for (const crate of level.crates) mark(g, "rect", { x: crate.x - crate.half, y: crate.y - crate.half, width: crate.half * 2, height: crate.half * 2, fill: "#e0a92a", stroke: "#7a4e22", "stroke-width": 2, "vector-effect": "non-scaling-stroke" });
-  for (const wall of level.treacles) mark(g, "rect", { x: wall.x0, y: wall.y0, width: wall.x1 - wall.x0, height: wall.y1 - wall.y0, fill: "#5a2a08", opacity: 0.55 });
-  // A mine: its pennant.
-  for (const mine of level.mines) {
-    mark(g, "path", { d: `M${mine.x} ${mine.y} V${mine.y + 2.6} L${mine.x + 1.1} ${mine.y + 2} L${mine.x} ${mine.y + 1.4}`, fill: "#cf3420", stroke: "#1d1512", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
-  }
-  // The hen at the bottom of it, and the hatch at the top.
-  const nest = level.nest;
-  mark(g, "ellipse", { cx: (nest.x0 + nest.x1) / 2, cy: nest.y0 + 1, rx: 0.8, ry: 1.3, fill: level.ends === "nest" ? "#e9ac22" : "#fffaf0", stroke: "#1d1512", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
-  const safe = game?.phase === "home";
-  if (index === room) mark(g, "ellipse", { cx: safe ? (nest.x0 + nest.x1) / 2 + 1.1 : level.start.x, cy: safe ? nest.y0 + 1.6 : level.start.y - 0.2, rx: 0.75, ry: 1.5, fill: "#fff6e6", stroke: "#cf3420", "stroke-width": 2, "vector-effect": "non-scaling-stroke" });
-}
+/**
+ * The sign beside each room on the map: one thing that is in it, and that is in no other room.
+ * Each is drawn on a square of 32, in the inks the cards are printed in.
+ */
+const SIGN: Record<string, string> = {
+  // The cat.
+  larder:
+    '<path d="M7 12 8 4l5 5h6l5-5 1 8c2 8-3 15-9 15S5 20 7 12Z" fill="#26242b"/><ellipse cx="12" cy="16" rx="2.1" ry="2.7" fill="#e9ac22"/><ellipse cx="20" cy="16" rx="2.1" ry="2.7" fill="#e9ac22"/><path d="M12 13.9v4.2M20 13.9v4.2" stroke="#1d1512" stroke-width="1.1"/><path d="M14.8 20.4h2.4L16 22Z" fill="#cf3420"/>',
+  // A see-saw, with him on the high end of it.
+  scullery:
+    '<path d="M16 15 10.5 27h11Z" fill="#33333a"/><path d="M4 20 28 10" stroke="#7a4e22" stroke-width="3.4" stroke-linecap="round"/><path d="M4 20l6.5-2.7" stroke="#e9ac22" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="24.6" cy="6.4" rx="2.7" ry="3.5" fill="#fff6e6" stroke="#1d1512" stroke-width="1.2"/>',
+  // The water wheel, and the water.
+  mill:
+    '<path d="M27.5 2.5v8" stroke="#24439a" stroke-width="3.2" stroke-linecap="round"/><circle cx="15" cy="17" r="11" fill="#c98a3a" stroke="#4a2f14" stroke-width="2.4"/><path d="M15 6v22M5.5 11.5l19 11M5.5 22.500l19-11" stroke="#4a2f14" stroke-width="1.8"/><circle cx="15" cy="17" r="2.6" fill="#33333a"/>',
+  // The revolving door: its drum, open at the top, and its four red leaves.
+  buttery:
+    '<path d="M11.800 5.800a11 11 0 1 0 8.400 0" fill="#f6ecd0" stroke="#4a2f14" stroke-width="2.4" stroke-linecap="round"/><path d="M16 7v18M7 16h18" stroke="#cf3420" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.400" fill="#33333a"/>',
+  // The cistern, with a bale for a raft.
+  cistern:
+    '<path d="M7.200 16q2.200-2.400 4.400 0t4.400 0 4.400 0 4.400 0V25H7.200Z" fill="#24439a"/><rect x="11" y="10.800" width="10" height="4.600" rx=".6" fill="#e0a92a" stroke="#7a4e22" stroke-width="1.200"/><path d="M6 6v20h20V6" fill="none" stroke="#33333a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  // The dumbwaiter on its rope, between its rails.
+  servery:
+    '<path d="M5 3v26M27 3v26" stroke="#33333a" stroke-width="1.400"/><path d="M16 2v8" stroke="#1d1512" stroke-width="1.600"/><rect x="8.500" y="9.500" width="15" height="15" rx="1" fill="#a8703a" stroke="#4a2f14" stroke-width="1.800"/><rect x="11.500" y="12.500" width="9" height="9" fill="#f6ecd0" stroke="#4a2f14" stroke-width="1"/>',
+  // A barrel.
+  cellar:
+    '<path d="M9 5h14c4 6 4 16 0 22H9C5 21 5 11 9 5Z" fill="#a8703a" stroke="#4a2f14" stroke-width="1.800"/><path d="M12.500 5.500c-2 6-2 15 0 21M19.500 5.500c2 6 2 15 0 21" fill="none" stroke="#4a2f14" stroke-width="1"/><path d="M6.700 11h18.600M6.700 21h18.600" stroke="#33333a" stroke-width="2.400"/>',
+  // The kettle, on its embers.
+  bakehouse:
+    '<path d="M7 30l2-4 2 4ZM13 30l2-4 2 4ZM19 30l2-4 2 4Z" fill="#e2571c"/><path d="M9 13c0-9 12-9 12 0" fill="none" stroke="#33333a" stroke-width="1.800"/><path d="M22.500 17 28.500 11" stroke="#b5651d" stroke-width="3.200" stroke-linecap="round"/><ellipse cx="15" cy="18.500" rx="9" ry="7" fill="#b5651d" stroke="#1d1512" stroke-width="1.300"/><circle cx="15" cy="11.200" r="1.700" fill="#33333a"/><path d="M29 8q2-2 0-4" fill="none" stroke="#8d8a84" stroke-width="1.400" stroke-linecap="round"/>',
+  // A jelly on its plate.
+  pastry:
+    '<path d="M6 25C6 12 10 7 16 7s10 5 10 18Z" fill="#d8283c" stroke="#8f1424" stroke-width="1.400"/><path d="M11 14q.800-3 3.500-3.800" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.700" stroke-linecap="round"/><path d="M3 26.200h26" stroke="#1d1512" stroke-width="2.200" stroke-linecap="round"/>',
+  // A boxing glove.
+  pantry:
+    '<path d="M10 7c7-4 15 0 15 7 0 5-3 7-6 7v3H10V15.500C6 15.500 6 9.500 10 9.500Z" fill="#cf3420" stroke="#8f1424" stroke-width="1.300" stroke-linejoin="round"/><rect x="9.400" y="23.500" width="10.200" height="4.500" rx="1" fill="#fff6e6" stroke="#1d1512" stroke-width="1.100"/><path d="M14 12.500q3 1.500 6 0" fill="none" stroke="#8f1424" stroke-width="1.100" stroke-linecap="round"/>',
+  // A mouse.
+  granary:
+    '<path d="M5.500 22C1 22 2 28.500 8 29" fill="none" stroke="#8d8a84" stroke-width="1.700" stroke-linecap="round"/><path d="M5 22c0-8 11-10 17-6l7 5-7 4c-6 2-17 2-17-3Z" fill="#8d8a84" stroke="#1d1512" stroke-width="1.200" stroke-linejoin="round"/><circle cx="18.500" cy="14" r="3.700" fill="#b9b5ad" stroke="#1d1512" stroke-width="1.200"/><circle cx="23.700" cy="19" r="1" fill="#1d1512"/><circle cx="29" cy="21" r="1.100" fill="#cf3420"/>',
+  // The toaster, with its toast up.
+  breakfast:
+    '<rect x="8.500" y="6" width="6.500" height="11" rx="1.800" fill="#c98a3a" stroke="#7a4e22" stroke-width="1.200"/><rect x="17" y="3.500" width="6.500" height="13" rx="1.800" fill="#c98a3a" stroke="#7a4e22" stroke-width="1.200"/><rect x="4.500" y="14" width="23" height="13" rx="3.200" fill="#b9b5ad" stroke="#1d1512" stroke-width="1.400"/><path d="M27.500 18.500h3" stroke="#1d1512" stroke-width="2.200" stroke-linecap="round"/><path d="M8 29h3M21 29h3" stroke="#1d1512" stroke-width="1.800" stroke-linecap="round"/>',
+  // The cannon, and its ball.
+  gunroom:
+    '<path d="M6 20.500 24.500 10" stroke="#33333a" stroke-width="7.500" stroke-linecap="round"/><circle cx="11" cy="23" r="5.600" fill="#a8703a" stroke="#4a2f14" stroke-width="1.800"/><path d="M11 17.400v11.200M5.400 23h11.200" stroke="#4a2f14" stroke-width="1.200"/><circle cx="29" cy="6" r="2.500" fill="#1d1512"/>',
+  // Treacle, running down.
+  stillroom:
+    '<path d="M5 5h22v7a1.500 1.500 0 0 1-3 0v-1h-2v9a2.250 2.250 0 0 1-4.500 0v-9H15v4a2 2 0 0 1-4 0v-4H9v13a2 2 0 0 1-4 0Z" fill="#5a2a08"/><path d="M7 7.300h14" stroke="#b5651d" stroke-width="1.300" stroke-linecap="round"/>',
+  // A flowerpot, coming down.
+  yard:
+    '<path d="M6 2v5M26 3v6" stroke="#8d8a84" stroke-width="1.500" stroke-linecap="round" stroke-dasharray="2 2.200"/><g transform="rotate(-14 16 19)"><path d="M16 13V8" stroke="#3f7a2e" stroke-width="1.700"/><circle cx="16" cy="6.500" r="2.700" fill="#cf3420"/><path d="M9.500 15h13l-1.800 12h-9.400Z" fill="#b5651d" stroke="#7a4e22" stroke-width="1.200"/><rect x="8" y="12.500" width="16" height="3.600" rx=".8" fill="#c9752a" stroke="#7a4e22" stroke-width="1.200"/></g>',
+};
 
 function drawMap(): void {
   const host = $("floors");
-  const top = LEVELS[0]!.top;
-  const bottom = LEVELS[LEVELS.length - 1]!.bottom;
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `-4.4 ${-top} 8.8 ${top - bottom}`);
-  svg.setAttribute("preserveAspectRatio", "none");
-  const g = mark(svg, "g", { transform: "scale(1,-1)" });
-  LEVELS.forEach((level, index) => drawRoom(g, level, index));
   // While a Great Egg Run is under way the map is for looking at: it shows where he is, and
   // starts nothing. The only way out of the run from here is to give it up.
   const live = Boolean(run && saved.eggRun);
@@ -1737,16 +1684,20 @@ function drawMap(): void {
     row.type = "button";
     row.className = index === room ? "floor here" : "floor";
     row.disabled = index > reached;
+    const sign = document.createElement("span");
+    sign.className = "sign";
+    sign.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${SIGN[level.key] ?? ""}</svg>`;
     const name = document.createElement("b");
     name.textContent = level.name;
     const sub = document.createElement("span");
+    sub.className = "sub";
     const stars = saved.stars[level.key] ?? 0;
     const tally = document.createElement("i");
     tally.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
     const what = document.createElement("em");
     what.textContent = index > reached ? "Not reached yet" : (FEATURE[level.key] ?? "");
     sub.append(tally, what);
-    row.append(name, sub);
+    row.append(sign, name, sub);
     row.addEventListener("click", () => {
       if (live) return;
       sound.unlock();
@@ -1758,7 +1709,7 @@ function drawMap(): void {
     });
     return row;
   });
-  host.replaceChildren(svg, ...rows);
+  host.replaceChildren(...rows);
 }
 
 function openMap(): void {
@@ -1771,6 +1722,8 @@ function openMap(): void {
   quit.textContent = "Give up";
   quit.classList.remove("primary");
   quitArmed = 0;
+  // Out of the kitchen, to the card at the front of the house: nothing is lost by it, so it does not ask.
+  $("map-menu").hidden = Boolean(live) || !$("title").hidden;
   $("app").classList.add("mapping");
   $("map").hidden = false;
 }
@@ -1836,6 +1789,12 @@ $("other").addEventListener("click", () => act($("other").dataset.does));
 for (const button of Array.from(document.querySelectorAll("button.sound"))) button.addEventListener("click", toggleSound);
 for (const button of Array.from(document.querySelectorAll("button.map"))) button.addEventListener("click", openMap);
 $("map-back").addEventListener("click", closeMap);
+$("map-menu").addEventListener("click", () => {
+  sound.unlock();
+  closeMap();
+  won.length = 0;
+  leave();
+});
 $("share-game").addEventListener("click", () => void send($("share-game") as HTMLButtonElement, "Share the game"));
 $("map-share").addEventListener("click", () => void send($("map-share") as HTMLButtonElement, "Share"));
 $("share-score").addEventListener("click", () => {
@@ -1924,11 +1883,6 @@ function idle(current: Game, steps: number): void {
 await loadPhysics();
 fresh(0);
 drawSound();
-if (saved.reached > 0) {
-  const resume = $("resume");
-  resume.textContent = `From the roost above ${LEVELS[saved.reached]!.name.replace(/^The /, "the ")}`;
-  resume.hidden = false;
-}
 drawTitle();
 if (single) {
   // For looking at a room as it is in the run: `?run&room=5` is a new run that begins at the fifth room.

@@ -516,14 +516,21 @@ button {
   text-align: left;
 }
 
-#floors svg {
+/* The sign of a room: one thing that is in it. */
+#floors button.floor .sign {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 78px;
-  height: 100%;
-  border-right: 2px solid var(--ink);
+  left: 9px;
+  top: 50%;
+  width: min(calc(var(--row) - 5px), 44px);
+  height: min(calc(var(--row) - 5px), 44px);
+  transform: translateY(-50%);
   pointer-events: none;
+}
+
+#floors button.floor .sign svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 #floors button.floor {
@@ -533,7 +540,8 @@ button {
   width: 100%;
   height: var(--row);
   min-height: 0;
-  padding: 0 10px 0 90px;
+  position: relative;
+  padding: 0 10px 0 calc(min(calc(var(--row) - 5px), 44px) + 20px);
   border: 0;
   border-top: 1px solid rgb(29 21 18 / 0.3);
   border-radius: 0;
@@ -554,7 +562,7 @@ button {
   font: 700 20px/1.05 var(--display);
 }
 
-#floors button.floor span {
+#floors button.floor .sub {
   opacity: 0.8;
   white-space: nowrap;
   overflow: hidden;
@@ -603,7 +611,7 @@ button {
     white-space: nowrap;
   }
 
-  #floors button.floor span {
+  #floors button.floor .sub {
     flex: none;
     overflow: visible;
   }
