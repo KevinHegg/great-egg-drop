@@ -42,6 +42,8 @@ export const SEAT_WARN = 4.5;
 /** Held up in a wind tower's wind he is going nowhere, however much he bobs: the hook comes, but it is slower still. */
 export const HOVER_IDLE = 12;
 export const HOVER_WARN = 6;
+/** How long he can hang in a wind tower's wind without going up or down before he counts as stuck in it, seconds. */
+const HOVER_PINNED = 1.5;
 /** Seconds in a cage before the hook has him out of it. There is no way out of a cage. */
 export const CAGE = 1.5;
 /** Getting nowhere means not having moved this far from where the count began. */
@@ -3090,6 +3092,8 @@ export class Game {
   private inSeat = false;
   /** In a wind tower's wind, with it blowing. */
   private aloft = false;
+  private wasAloft = false;
+  private bobAt = -10;
   /** Seconds he has been in a cage. */
   private snared = 0;
   private flungAt = -1;
@@ -4724,9 +4728,11 @@ export class Game {
       if (def.up) {
         if (Math.abs(p.x - def.x) > def.tall || p.y < def.y) continue;
         // Over its mouth he is its to hold up, as far above its wind as it has thrown him.
-        this.aloft = true;
-        if (p.y > def.y + def.reach) continue;
+        // Held down in its wind, under a bale say, he is not bobbing: he is stuck, and the hook is as quick there as anywhere.
         const rising = this.eggBody.linvel();
+        if (Math.abs(rising.y) > 1) this.bobAt = this.time;
+        if (this.time - this.bobAt < HOVER_PINNED) this.aloft = true;
+        if (p.y > def.y + def.reach) continue;
         // It holds him over its mouth: what he had of going sideways is soon gone, unless something keeps blowing him.
         this.eggBody.setLinvel({ x: rising.x * (1 - UPDRAUGHT_HOLD * STEP), y: rising.y + UPDRAUGHT * STEP, z: 0 }, true);
         continue;
@@ -5409,6 +5415,13 @@ export class Game {
       this.hoists.some((hoist) => hoist.aboard) ||
       this.guns.some((gun) => this.bored(gun)) ||
       this.casks.some((cask) => p.x > cask.def.bucket.x0 && p.x < cask.def.bucket.x1 && p.y > cask.def.bucket.y0 && p.y < cask.def.bucket.y1);
+    // Let down out of a wind tower's wind he is on his way again: the hook that was coming for him there starts afresh.
+    if (this.wasAloft && !this.aloft) {
+      this.idle = 0;
+      this.warned = false;
+      this.anchor = { x: p.x, y: p.y };
+    }
+    this.wasAloft = this.aloft;
     // Bobbing in a wind tower's wind is not getting anywhere: only going sideways out of it is.
     const still = !carried && (this.aloft ? Math.abs(p.x - this.anchor.x) < STILL : Math.hypot(p.x - this.anchor.x, p.y - this.anchor.y) < STILL);
     if (!still) this.anchor = { x: p.x, y: p.y };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { LEVELS, RUN_POINTS, loadPhysics, runScore } from "../src/sim/kitchen";
-import { play, type Tap } from "../src/sim/referee";
+import { ROOM, play, type Tap } from "../src/sim/referee";
 import { LOW, TOWERS } from "../src/sim/towers";
 
 before(async () => {
@@ -15,18 +15,27 @@ const ANSWERS: Record<string, Array<[number, number, number]>> = {
     [5, 0.6, 17.3],
   ],
   "low-wind": [
-    [0.3, 3, 27],
-    [6, 3.1, 19.5],
+    [1, 3, 27],
+    [4.9, 3.1, 19.5],
   ],
-  "low-up": [[8.5, 3.1, 20]],
-  "low-flue": [[9.3, -1, 17]],
+  "low-up": [
+    [0.3, 3, 19],
+    [2.5, 3, 27],
+    [9.6, -0.4, 17],
+  ],
+  "low-flue": [
+    [8.2, -1.7, 17],
+    [9.2, 0.4, 15.5],
+    [12.3, -3.15, 26.3],
+  ],
   "low-toast": [
     [2.5, 0.4, 15.5],
     [6.5, -3.1, 26],
   ],
   "low-jelly": [
-    [3, 2, 23],
-    [7, -0.4, 16.6],
+    [2, -3.1, 25.5],
+    [3, 3.25, 23.8],
+    [5.5, 0.8, 17.5],
   ],
   "low-nest": [
     [1, 3.25, 20],
@@ -64,11 +73,46 @@ test("a tower's Great Egg Run is scored like the kitchen's, over its own number 
 });
 
 test("a wind tower holds him up, and left to it the hook has him", () => {
-  const level = tower.levels.find((each) => each.key === "low-up")!;
+  const level = tower.levels.find((each) => each.key === "low-flue")!;
   const outcome = play(level, [], true);
   assert.equal(outcome.phase, "caught");
   assert.equal(outcome.cracks, 0, "he comes to no harm on the wind");
   assert.ok(outcome.time > 15, "and the hook is slow to come for him there");
+});
+
+test("the Updraught's top fan is wanted once: stopped before he has passed it he is in the pan under the hatch, and never stopped it has him off the tower", () => {
+  const level = tower.levels.find((each) => each.key === "low-up")!;
+  const down = tower.levels[0]!.top - level.top;
+  const low = { at: 0.3, x: 3, y: 19 - down, what: "bale" as const };
+  const top = (at: number) => ({ at, x: 3, y: 27 - down, what: "bale" as const });
+  assert.equal(play(level, [low, top(0.3)], true).phase, "fried");
+  assert.equal(play(level, [low], true).phase, "fried");
+  // With both fans stopped the tower has him, and will not let him go: the hook, and not soon.
+  const held = play(level, [low, top(2.5)], true);
+  assert.equal(held.phase, "caught");
+  assert.ok(held.time > 20, `the hook came for him in the wind after only ${held.time.toFixed(1)} s`);
+});
+
+test("a bale that comes down on him in a wind tower's hole pins him there, and the hook is quick about it", () => {
+  const level = tower.levels.find((each) => each.key === "low-up")!;
+  const down = tower.levels[0]!.top - level.top;
+  const pinned = play(level, [
+    { at: 0.3, x: 3, y: 19 - down, what: "bale" },
+    { at: 3, x: -0.4, y: 17 - down, what: "bale" },
+  ], true);
+  assert.equal(pinned.phase, "caught");
+  assert.ok(pinned.time < 15, `he sat under the bale for ${pinned.time.toFixed(1)} s`);
+});
+
+test("the Flue's lid starts a clock: with no toast he is on the wires, and the wall fan cannot get him out of the flue", () => {
+  const level = tower.levels.find((each) => each.key === "low-flue")!;
+  const down = tower.levels[0]!.top - level.top;
+  assert.equal(play(level, [{ at: 9.3, x: -1.7, y: 17 - down, what: "bale" }], true).phase, "fried");
+  assert.equal(play(level, [{ at: 5.5, x: -3.15, y: 26.3 - down, what: "bale" }], true).phase, "caught");
+});
+
+test("no room of the tower can be got through whole with one bale's worth of thought: each answer is two throws or more", () => {
+  for (const level of tower.levels) assert.ok(ANSWERS[level.key]!.length >= 2, level.name);
 });
 
 for (const [index, level] of tower.levels.entries()) {
@@ -84,6 +128,17 @@ for (const [index, level] of tower.levels.entries()) {
     assert.equal(outcome.phase, "home");
     assert.equal(outcome.cracks, 0);
     assert.equal(outcome.stars, 3);
+  });
+
+  test(`${level.name}: each of those throws can be made a little early or a little late`, () => {
+    const answer = ANSWERS[level.key]!;
+    for (let which = 0; which < answer.length; which += 1) {
+      for (const off of [-ROOM / 2, ROOM / 2]) {
+        const moved = answer.map(([at, x, y], index) => ({ at: index === which ? Math.max(0.05, at + off) : at, x, y: y - down, what: "bale" }));
+        const outcome = play(level, moved, true);
+        assert.ok(outcome.phase === "home" && outcome.cracks === 0, `throw ${which + 1} of room ${index + 1}, ${off < 0 ? "early" : "late"} by ${Math.abs(off)} s: ${outcome.phase}, ${outcome.cracks} cracks`);
+      }
+    }
   });
 
   test(`${level.name}: every one of those throws is needed`, () => {

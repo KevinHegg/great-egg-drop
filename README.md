@@ -267,7 +267,10 @@ need more drops ... What about new towers with different themes but the same egg
 agent play a part in this? Given a set of primitives and a theme?" And, after playing the
 first trial of one: "I would rebrand the slow tower as the windy tower ... Windy can have some
 other features such as a wind tower pointed up. Maybe a weekly theme can have six or seven
-floors plus a great egg run." A dart gun tower is the theme they named next; it is not begun.
+floors plus a great egg run." And of the seven rooms as first made: "The new rooms for the
+most part are too simple and boring. Too easy to solve." A dart gun tower is the theme they
+named next: asked what a dart gun does, they chose "it shoots the egg along" and "it pops
+things in his way". It is not designed or begun.
 
 **The Windy Tower** is at `?tower=windy` (and a button on the front card): seven rooms, in
 the kitchen's look, and its own Great Egg Run. A tower is a list of rooms, a law and a run
@@ -280,19 +283,38 @@ kitchen, and now it is stronger than the fall.
 - **A wind tower** is the tower's own part (`FanDef.up`): a fan on the floor with its mouth
   to the ceiling. Its wind is stronger than the fall, so it throws him back up as far as he
   came down, and he bobs there: safe, going nowhere, with the hook on its way (slowly:
-  `HOVER_IDLE`). It holds him over its mouth (`UPDRAUGHT_HOLD`). A bale on its mouth stops it.
+  `HOVER_IDLE`). It holds him over its mouth (`UPDRAUGHT_HOLD`). A bale on its mouth stops it,
+  and when it stops the hook's count starts again. A bale that comes down on top of him in its
+  mouth pins him there, and then the hook is as quick as anywhere.
 - Toast goes eleven metres up, and a jelly's throw is a long slow arc.
 
-Its rooms: the Long Fall (straw where he drifts to, and the gap), the Crosswind (one fan to
-stop and one to wind), the Updraught (held up on a wind tower; the wall fan when he is low),
-the Toast Rack (up, and over a wall), the Trifle (two jellies, and which to stop), the Flue
-(the wind comes up through a hole in the floor: a bale in the hole is a lid on it) and the
-Empress's Landing (toast, wind and a jelly at once). The Updraught and the Flue are easy on
-purpose or by accident: each wants one bale. A tower keeps its own stars
-(`eggscape:tower:<key>:v1`), and each of its rooms brings its own words (`LevelDef.words`).
+Its rooms, in order: the Long Fall (straw where he drifts to, and the gap), the Crosswind
+(one fan to stop and one to wind), the Toast Rack (up, and over a wall), the Updraught, the
+Trifle, the Flue and the Empress's Landing (toast, wind and a jelly at once). After "too
+simple and boring" three of them were made again as chains of three throws, where each wrong
+move loses him for a reason of its own:
+
+- **The Updraught.** The hatch is over a pan, and the fan at the top of the wall blows him
+  clear of it and on to a wind tower: so that fan is wanted, once. The second time he comes up
+  into it, it blows him off the tower and down the wall into another pan: a bale in its mouth
+  after he has dropped past it. The low fan blows him off the bottom of his bounce into the
+  corner, and wants a bale first of all. Then the tower holds him: a bale in the hole is a lid
+  on it, and the floor rolls him home.
+- **The Trifle.** A jelly throws him at a pan. A clockwork fan, wound as he comes down, blows
+  him over it to a second jelly against the far wall, which would throw him back: a bale sets
+  that one, and a third catches him on the tray below.
+- **The Flue.** A wind tower under a hole in a sloping hearth, a toaster at the foot of the
+  slope, and a wall between that and the roost. The lid lets him roll, and starts a clock: he
+  is on the toaster's wires a second and a half later unless there is toast in it. The toast
+  only throws him straight up and back down: the fan at the top of the wall, wound while he is
+  up, blows him over.
+
+The Long Fall, the Crosswind and the Toast Rack are still two-bale rooms. A tower keeps its
+own stars (`eggscape:tower:<key>:v1`), and each of its rooms brings its own words
+(`LevelDef.words`).
 
 **A tower's Great Egg Run** is the kitchen's with the tower's numbers (`Tower.run`): seven
-eggs and a cart of twelve bales, a hundred a room, and eggs and bales left counted at the
+eggs and a cart of sixteen bales, a hundred a room, and eggs and bales left counted at the
 bottom. It opens when the tower has been got through once. It has no hampers or pails yet,
 and its score cannot be shared: the challenge pages are the kitchen's.
 
@@ -303,9 +325,23 @@ searches the orders and times of throwing them, and says whether the room can be
 with how few bales, and how wide the moment for each throw is. A throw that works only at one
 instant is reported as a fluke, not an answer. It found the Larder's and the Mill's intended
 four throws and the Pantry's two with no script at all; it got through the Scullery only by a
-fluke, so a room it cannot pass is not proved impossible. Every room of the Windy Tower was
-passed by it before it was kept; in the Flue it found a way through with a wall fan and no lid,
-and the room was made again without the fan.
+fluke, so a room it cannot pass is not proved impossible. Six of the Windy Tower's seven rooms
+were passed by it before they were kept, and it is the reason three were made more than once:
+in the first Flue it found a way through with a wall fan and no lid; in the second Updraught,
+with one bale in a clockwork fan in the first three seconds; in the third, with the top fan
+stopped at once, a fall of fourteen metres and a strip of straw sixteen centimetres wide. What
+it still reports and is left in: in the Updraught, a lid thrown in a window of 0.6 s on his
+first way down saves the bale for the top fan; in the Trifle, the fan wound in one tenth of a
+second gets him home with one bale.
+
+**The Flue it could not pass**: nineteen minutes, fourteen thousand goes, and no way found. Its
+search goes one throw at a time towards whatever gets him further, and in the Flue the lid by
+itself gets him fried sooner than doing nothing does. So the Flue is held up by other means:
+its three throws are in `tests/towers.test.ts`, each has two seconds or more to be made in,
+and `scripts/cheap.ts` tried every place a bale might matter, alone and in pairs, on a grid
+of times, and found no way through with one bale or with two. The tests now ask of every
+room of the tower what the referee asks: each throw of its answer, made three eighths of a
+second early or late, still gets him home whole.
 
 ## Sharing
 
@@ -380,6 +416,7 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
 npx tsx scripts/referee.ts larder mill        # the referee on kitchen rooms (minutes for the hard ones)
 npx tsx scripts/referee.ts tower=windy        # ... on every room of a tower, or tower=windy low-wind
 npx tsx scripts/trace.ts windy low-wind 0.3:3,27 6:3.1,19.5   # one go at a tower room, event by event
+npx tsx scripts/cheap.ts windy low-flue       # is there a way through a tower room with one bale, or two
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it
                                  #   npx tsx scripts/rooms.ts run mill pantry   (the Great Egg Run's rooms)
 npm run build

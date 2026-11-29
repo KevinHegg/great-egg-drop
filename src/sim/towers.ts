@@ -226,8 +226,8 @@ const TOAST_RACK = room({
   name: "The Toast Rack",
   start: { x: -1.7, y: 30.2 },
   shove: 0,
-  bales: 4,
-  spare: 2,
+  bales: 3,
+  spare: 1,
   blocks: [
     slab(-4, strawAt(-4), RACK_L, strawAt(RACK_L), 0.4, "bed", true),
     box(PARTITION.x0, FLOOR, PARTITION.x1, PARTITION.top, "stone"),
@@ -257,11 +257,13 @@ const TOAST_RACK = room({
 
 const WOBBLE_W = 1.5;
 const WOBBLE_LEAN = 0.26;
-/** The jelly under the hatch, which leans to the wall; and the one across the room, which leans back towards the middle. */
-const NEAR = { x: -2.9, y: 20, turn: WOBBLE_LEAN };
-const FAR = { x: 2, y: 22.6, turn: WOBBLE_LEAN };
-/** The pan hung on the far wall, under the gap between the second jelly and the wall. */
-const SKILLET = { x: 3.3, y: 20.4, w: 1.4, pan: 19.2 };
+/** The jelly under the hatch, which leans to the wall; and the one against the far wall, which leans back towards the middle. */
+const NEAR = { x: -1.9, y: 20, turn: WOBBLE_LEAN };
+const FAR = { x: 3.25, y: 23.2, turn: WOBBLE_LEAN };
+/** The clockwork fan on the left wall, over the first jelly, with its gold pan on top: it blows across the top of that jelly's throw. */
+const WAFT = { x: -3.85, y: 24, pan: { x: -3.1, y: 24.95, w: 1.2 } };
+/** The pan hung in the middle of the room: both jellies throw into it. */
+const SKILLET = { x: 0, y: 20.4, w: 1.6, pan: 19.2 };
 /** The floor under it all, which falls to the left from the right wall to the roost. */
 const trayAt = (x: number): number => 15.55 + 0.5 * (x + 1.5);
 const TRAY_END = -1.5;
@@ -269,33 +271,48 @@ const TRIFLE_ROOST = roost(-1);
 
 /**
  * The fourth room: jelly, which throws whatever comes down on it, and here throws it a long
- * slow way. He drops on the first, and it sends him across the room to the second, and the
- * second sends him over its own high side and down the wall into a pan. A bale sunk in a
- * jelly stops it. Stop the first and he is stuck against the wall. Stop the second and he
- * wallows off the low side of it, and that is a hard floor six yards down: straw where he is
- * going to come down, and he rolls off it into the roost.
+ * slow way. He drops on the first, and it throws him up and into the pan in the middle of the
+ * room. The fan behind it, wound while he is in the air, blows him on over the pan to the far
+ * wall, and he slides down that on to the second jelly: which throws him back into the same
+ * pan. A bale sunk in a jelly stops it. Stop the first and he is left on the shelf behind it.
+ * Stop the second and he wallows off the low side of it, and that is a hard floor six yards
+ * down: straw where he is going to land, and he rolls under the pan to the roost. Three
+ * bales, each in its moment, and four to do it with.
  */
 const TRIFLE = room({
   key: "low-jelly",
   name: "The Trifle",
   start: { x: NEAR.x, y: 30.2 },
   shove: 0,
-  bales: 3,
+  bales: 4,
   spare: 1,
-  blocks: [slab(TRAY_END, trayAt(TRAY_END), 4, trayAt(4), 0.4, "stone"), ...TRIFLE_ROOST.blocks],
-  jellies: [
-    { x: NEAR.x, y: NEAR.y, w: WOBBLE_W, turn: NEAR.turn, toss: lob({ x: NEAR.x, y: NEAR.y + 0.6 }, { x: FAR.x, y: FAR.y + 0.6 }, 3) },
-    { x: FAR.x, y: FAR.y, w: WOBBLE_W, turn: FAR.turn, toss: { x: 1.2, y: 2.3 } },
+  blocks: [
+    slab(TRAY_END, trayAt(TRAY_END), 4, trayAt(4), 0.4, "stone"),
+    // The shelf between the first jelly and the wall: a stopped jelly lets him down on to it, and no further.
+    box(-4, 19.2, NEAR.x - 0.72, 19.78, "wood"),
+    // Straw up the far wall for him to be blown into.
+    box(3.9, 23.8, 4, 29.6, "nest", true),
+    ...TRIFLE_ROOST.blocks,
   ],
+  jellies: [
+    { x: NEAR.x, y: NEAR.y, w: WOBBLE_W, turn: NEAR.turn, toss: lob({ x: NEAR.x, y: NEAR.y + 0.6 }, { x: SKILLET.x, y: SKILLET.pan + 0.6 }, 3.2) },
+    { x: FAR.x, y: FAR.y, w: WOBBLE_W, turn: FAR.turn, toss: { x: -1.3, y: 2.5 } },
+  ],
+  fans: [{ x: WAFT.x, y: WAFT.y, side: 1, reach: 8, tall: 1.2, pan: WAFT.pan }],
   pits: [{ x: SKILLET.x, y: SKILLET.y, w: SKILLET.w, pan: SKILLET.pan, hung: true }],
+  sockets: [
+    { x: WAFT.pan.x, y0: WAFT.y - 0.9, y1: WAFT.pan.y + 1.4, reach: 1, seat: { y: WAFT.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+    // A tap at the far jelly is a bale on it, clear of the straw on the wall.
+    { x: FAR.x - 0.2, y0: FAR.y - 1, y1: FAR.y + 2, reach: 1.1, seat: { y: FAR.y + BALE_H / 2 + 0.06, turn: FAR.turn } },
+  ],
   nest: TRIFLE_ROOST.nest,
   words: {
-    opening: "Jelly throws him, and a long way here. A bale sunk in a jelly stops it throwing",
-    map: "Two jellies and a pan",
+    opening: "The jelly throws him into the pan. Wind the fan as he goes up, and it blows him over",
+    map: "Two jellies, a fan and a pan",
     sign: "pastry",
-    fried: "The second jelly throws him down the wall into the pan. A bale in that jelly; then straw on the floor where he comes off it.",
+    fried: "Both jellies throw into the pan. The fan as the first one throws him, to blow him over it; and a bale in the second jelly before he comes down on it.",
     broken: "It is a hard floor under the second jelly, and six yards down. Straw where he is going to land.",
-    caught: "The first jelly leans to the wall: stopped, it only keeps him. It is the second that wants stopping.",
+    caught: "The first jelly leans to the wall: stopped, it only leaves him on the shelf. It is the second that wants stopping.",
   },
 });
 
@@ -332,8 +349,8 @@ const LANDING_ROOM = room({
   ends: "nest",
   start: { x: 3.3, y: 30.2 },
   shove: 3,
-  bales: 5,
-  spare: 2,
+  bales: 4,
+  spare: 1,
   blocks: [
     slab(PERCH_END, perchAt(PERCH_END), 4, perchAt(4), 0.3, "wood"),
     slab(-4, litterAt(-4), GRILL_L, litterAt(GRILL_L), 0.4, "bed", true),
@@ -365,68 +382,103 @@ const LANDING_ROOM = room({
 
 // ---------------------------------------------------------------- The Updraught
 
-/** The wind tower, on its block in the middle of the floor: its mouth, how high its wind goes, and half how wide that is. */
-const SPOUT = { x: 0.4, y: 16.3, reach: 6.5, tall: 1 };
-/** The clockwork fan on the right wall, which blows across the bottom of that wind; and its gold pan. */
-const NUDGE = { x: 3.85, y: 18.8, pan: { x: 3.1, y: 19.75, w: 1.2 } };
-/** The floor between the tower and the roost, which falls to the roost. */
-const apronAt = (x: number): number => 15.5 + 0.5 * (x + 1.5);
-const APRON = { x0: -1.5, x1: SPOUT.x - 0.78 };
-const SPOUT_ROOST = roost(-1);
+/** The floor, which falls to the right from the left wall to the roost, with a hole in it. */
+const deckAt = (x: number): number => 15.6 + 0.5 * (1.5 - x);
+const DECK_END = 1.5;
+const DECK_HOLE = breach(deckAt, -0.5, -0.4);
+/** The wind tower under the hole, on its block: its mouth, how high its wind goes, and half how wide that is. */
+const SPOUT = { x: DECK_HOLE.pit.x, y: DECK_HOLE.pit.y - 0.43, reach: 6.5, tall: 1 };
+/** The two fans on the right wall, which never stop: one high, one low, each with a bracket a bale stands on in front of it. */
+const GUST = { x: 3.85, y: 26.5, bracket: 26.05, wide: 1.75 };
+const DRAG = { x: 3.85, y: 18.6, bracket: 18.15, wide: 1.75 };
+/** The pan hung on the left wall: where the top fan puts him, if it is let. */
+const SCALD = { x: -3.2, y: 22.6, w: 1.4, pan: 21.4 };
+/** The pan hung under the hatch: where he goes if nothing blows him clear of it. */
+const SEAR = { x: 1.55, y: 22.5, w: 1.1, pan: 21.3 };
+const SPOUT_ROOST = roost(1);
 
 /**
- * A wind tower: a fan on the floor with its mouth to the ceiling. In this house its wind is
- * stronger than the fall, so whoever comes down over it is thrown back up as far as he fell,
- * and comes down again, and so on: he is safe there, and he is going nowhere, and the hook is
- * on its way. The fan on the wall blows across the bottom of his bounce. Wound while he is
- * down in front of it, it has him out of the wind and against the straw over the roost; wound
- * while he is up out of its reach, it is wasted.
+ * A wind tower: a fan on the floor with its mouth to the ceiling, here under a hole in the
+ * floor. In this house its wind is stronger than the fall, so whoever comes down over it is
+ * thrown back up as far as he fell. He does not come down over this one by himself: the hatch
+ * is to one side of it, over a pan, and it is the fan at the top of the wall that blows him
+ * clear of the pan and across on to the tower. So that fan is wanted, once. The second time he comes up into its wind it blows him off
+ * the tower, the far side, and down the wall into a pan: a bale in its mouth after he has gone
+ * by it, and before he is back. The low fan is no use at all: it blows him off the bottom of
+ * his bounce into the corner, where the hook finds him, and wants a bale in its mouth before
+ * he gets down there. Then he is safe on the tower, and going nowhere: a bale in the hole, when
+ * he is low, is a lid on the wind, and the floor rolls him off it to the roost.
  */
 const UPDRAUGHT_ROOM = room({
   key: "low-up",
   name: "The Updraught",
-  start: { x: SPOUT.x, y: 30.2 },
+  start: { x: 1.1, y: 30.2 },
   shove: 0,
-  bales: 3,
-  spare: 2,
+  bales: 4,
+  spare: 1,
   blocks: [
+    slab(-4, deckAt(-4), DECK_HOLE.high, deckAt(DECK_HOLE.high), 0.4, "stone"),
+    ...DECK_HOLE.blocks.filter((block) => block.look !== "iron"),
+    slab(DECK_HOLE.low, deckAt(DECK_HOLE.low), DECK_END, deckAt(DECK_END), 0.4, "stone"),
     box(SPOUT.x - 0.78, FLOOR, SPOUT.x + 0.78, SPOUT.y - WIND_TOWER, "stone"),
-    slab(APRON.x0, apronAt(APRON.x0), APRON.x1, apronAt(APRON.x1), 0.4, "stone"),
-    box(-4, FLOOR + 3.8, -3.9, 26, "nest", true),
+    box(GUST.x - GUST.wide, GUST.bracket - 0.16, 4, GUST.bracket, "iron"),
+    box(DRAG.x - DRAG.wide, DRAG.bracket - 0.16, 4, DRAG.bracket, "iron"),
+    // Straw up the left wall, below the pan and above it: both fans blow him into it.
+    box(-4, deckAt(-4), -3.9, 20.9, "nest", true),
+    box(-4, 23.4, -3.9, 29.6, "nest", true),
     ...SPOUT_ROOST.blocks,
   ],
   fans: [
+    { x: GUST.x, y: GUST.y, side: -1, reach: 8, tall: 1 },
+    { x: DRAG.x, y: DRAG.y, side: -1, reach: 8, tall: 1.5 },
     { x: SPOUT.x, y: SPOUT.y, side: 1, reach: SPOUT.reach, tall: SPOUT.tall, up: true },
-    { x: NUDGE.x, y: NUDGE.y, side: -1, reach: 8, tall: 2, pan: NUDGE.pan },
   ],
-  sockets: [{ x: NUDGE.pan.x, y0: NUDGE.y - 0.9, y1: NUDGE.pan.y + 1.4, reach: 1, seat: { y: NUDGE.pan.y + BALE_H / 2 + 0.03, turn: 0 } }],
+  pits: [
+    { x: SCALD.x, y: SCALD.y, w: SCALD.w, pan: SCALD.pan, hung: true },
+    { x: SEAR.x, y: SEAR.y, w: SEAR.w, pan: SEAR.pan, hung: true },
+  ],
+  sockets: [
+    { x: GUST.x - GUST.wide / 2, y0: GUST.bracket - 0.7, y1: GUST.y + 1.3, reach: 1, seat: { y: GUST.bracket + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: DRAG.x - DRAG.wide / 2, y0: DRAG.bracket - 0.7, y1: DRAG.y + 1.3, reach: 1, seat: { y: DRAG.bracket + BALE_H / 2 + 0.03, turn: 0 } },
+    DECK_HOLE.socket,
+  ],
   nest: SPOUT_ROOST.nest,
   words: {
-    opening: "The wind tower holds him up, and the hook is coming. Wind the fan when he is low, in front of it",
-    map: "Held up on the wind",
+    opening: "The top fan blows him on to the wind tower: let it. Stop the low one now, and the top one once he is past it",
+    map: "A fan to use once, and then stop",
     sign: "up",
-    fried: "There is no pan in this room. I do not know how he found one.",
-    broken: "He came out of the wind high up, and it is a hard floor. The fan when he is at the bottom of his bounce, in front of it.",
-    caught: "The wind tower will hold him up all day, and the hook does not wait all day. A bale on the wall fan's gold pan, when he is low.",
+    fried: "The top fan is wanted once, to blow him clear of the pan under the hatch. A bale in its mouth after he has dropped past it, and before he is back up.",
+    broken: "He came down hard on something that was not straw.",
+    caught: "The low fan blows him off the tower into the corner: a bale in its mouth first. And the tower will hold him up all day: a bale in the hole in the floor, when he is low.",
   },
 });
 
 // ---------------------------------------------------------------- The Flue
 
-/** The floor, which falls to the right from the left wall to the roost, with a hole in it. */
-const hearthAt = (x: number): number => 15.6 + 0.5 * (1.5 - x);
-const HEARTH_END = 1.5;
-const FLUE_HOLE = breach(hearthAt, -0.5, -1);
+/** The toaster, on the floor in the middle; and the wall against the far side of it. */
+const OVEN = { x: 0.4, w: 1.72, floor: 14.8, rim: 15.75 };
+const OVEN_L = OVEN.x - OVEN.w / 2 - 0.2;
+const OVEN_R = OVEN.x + OVEN.w / 2 + 0.2;
+const BREAST = { x0: OVEN_R, x1: OVEN_R + 0.4, top: 23.2 };
+/** The floor, which falls to the right from the left wall to the toaster's rim, with a hole in it. */
+const hearthAt = (x: number): number => OVEN.rim + 0.07 + 0.5 * (OVEN_L - x);
+const FLUE_HOLE = breach(hearthAt, -0.5, -1.7);
 /** The wind tower under the hole, on its block: it blows up through it. */
 const VENT = { x: FLUE_HOLE.pit.x, y: FLUE_HOLE.pit.y - 0.43, reach: 6.5, tall: 1 };
-const VENT_ROOST = roost(1);
+/** The board that hangs from the ceiling beside his bounce: the flue. No wind gets him past it. */
+const BOARD = { x0: -0.75, x1: -0.55, foot: 21 };
+/** The clockwork fan, high on the left wall, with its gold pan on top of it: it blows across the top of the wall. */
+const BELLOWS = { x: -3.85, y: 25, pan: { x: -3.15, y: 25.95, w: 1.2 } };
+const VENT_ROOST = roost(1, 4 - BREAST.x1);
 
 /**
  * The same, and the way out of it is down. Here the wind comes up through a hole in the
- * floor, and a bale in the hole is a lid on it: the wind stops, and he comes down on the
- * bale. From the bottom of his bounce that is gentle, and the floor rolls him off it to the
- * roost. From the top of it he bursts the bale, and with the lid gone the wind has him again.
- * So the bale goes in when he is low.
+ * floor, and he bounces on it in the flue. A bale in the hole is a lid on the wind: he comes
+ * down on the lid, and the floor rolls him off it, and the floor ends in a toaster. So the lid
+ * starts a clock. Toast wants to be in the toaster when he gets there, and he gets there two
+ * seconds after the lid; and toast put in before the lid has popped by then. Lid, toast, and
+ * then the fan while he is up over the wall. And the lid goes on when he is low: from the top
+ * of his bounce he bursts it, and the wind has him again.
  */
 const FLUE = room({
   key: "low-flue",
@@ -434,23 +486,33 @@ const FLUE = room({
   start: { x: VENT.x, y: 30.2 },
   shove: 0,
   bales: 4,
-  spare: 2,
+  spare: 1,
   blocks: [
     slab(-4, hearthAt(-4), FLUE_HOLE.high, hearthAt(FLUE_HOLE.high), 0.4, "stone"),
     // The hole's own blocks, without the brackets a pan would hang on: there is a wind tower under this one.
     ...FLUE_HOLE.blocks.filter((block) => block.look !== "iron"),
-    slab(FLUE_HOLE.low, hearthAt(FLUE_HOLE.low), HEARTH_END, hearthAt(HEARTH_END), 0.4, "stone"),
     box(VENT.x - 0.78, FLOOR, VENT.x + 0.78, VENT.y - WIND_TOWER, "stone"),
+    box(BOARD.x0, BOARD.foot, BOARD.x1, 31.2, "wood"),
+    box(BREAST.x0, FLOOR, BREAST.x1, BREAST.top, "stone"),
+    box(3.9, FLOOR + 3.8, 4, 29.6, "nest", true),
     ...VENT_ROOST.blocks,
   ],
-  fans: [{ x: VENT.x, y: VENT.y, side: 1, reach: VENT.reach, tall: VENT.tall, up: true }],
-  sockets: [FLUE_HOLE.socket],
+  toasters: [OVEN],
+  fans: [
+    { x: VENT.x, y: VENT.y, side: 1, reach: VENT.reach, tall: VENT.tall, up: true },
+    { x: BELLOWS.x, y: BELLOWS.y, side: 1, reach: 8, tall: 1.5, pan: BELLOWS.pan },
+  ],
+  sockets: [
+    FLUE_HOLE.socket,
+    { x: OVEN.x, y0: OVEN.floor - 0.6, y1: OVEN.rim + 1.4, reach: 1.1, seat: { y: OVEN.floor + BALE_H / 2 + 0.03, turn: 0 } },
+    { x: BELLOWS.pan.x, y0: BELLOWS.y - 0.9, y1: BELLOWS.pan.y + 1.4, reach: 1, seat: { y: BELLOWS.pan.y + BALE_H / 2 + 0.03, turn: 0 } },
+  ],
   nest: VENT_ROOST.nest,
   words: {
-    opening: "The wind comes up through the hole in the floor. A bale in the hole stops it: lay it when he is low",
-    map: "A lid on the wind",
+    opening: "A bale in the hole is a lid on the wind. Lay it when he is low: then toast, at once",
+    map: "A lid on the wind, toast, and over",
     sign: "up",
-    fried: "There is no pan in this room. I do not know how he found one.",
+    fried: "The lid starts a clock: he is in the toaster two seconds after it. The lid when he is low, the toast straight after it, and then the fan while he is up over the wall.",
     broken: "He came down hard on the floor. The bale in the hole, when he is at the bottom of his bounce.",
     caught: "The wind will hold him up all day, and the hook does not wait all day. A bale in the hole in the floor, when he is low: from high up he only bursts it.",
   },
@@ -462,8 +524,8 @@ const WINDY: Tower = {
   name: "The Windy Tower",
   law: "The wind is stronger than the fall",
   how: "Things fall slowly in this house, so the wind is stronger than the fall. A fan on a wall blows him across the room. A wind tower on the floor holds him up in the air. Tap, and a bale lands there a moment later.",
-  levels: [LONG_FALL, CROSSWIND, UPDRAUGHT_ROOM, TOAST_RACK, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
-  run: { eggs: 7, stock: 12 },
+  levels: [LONG_FALL, CROSSWIND, TOAST_RACK, UPDRAUGHT_ROOM, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
+  run: { eggs: 7, stock: 16 },
 };
 
 /** By the name on the address: `rocket` is what this one was called while it was the Slow Tower. */

@@ -570,22 +570,42 @@ them in passing; they are kept as they were on purpose.
 - **The Windy Tower** (`windy`; `rocket` still opens it) was the Slow Tower for a day. The
   user: "I would rebrand the slow tower as the windy tower ... Windy can have some other
   features such as a wind tower pointed up. Maybe a weekly theme can have six or seven floors
-  plus a great egg run." So a weekly tower is a theme, six or seven rooms, and a run. The next
-  theme they named is a dart gun tower: not designed, not begun.
+  plus a great egg run." So a weekly tower is a theme, six or seven rooms, and a run.
+- **A tower's rooms must be hard enough.** Of the first seven the user said: "The new rooms for
+  the most part are too simple and boring. Too easy to solve." A room that one or two bales
+  thrown at any time will get through is that. What replaced it in the Updraught, the Trifle
+  and the Flue: three throws in a chain, a part that is wanted once and then must be stopped
+  (or that starts a clock when it is used), and a different way of losing him for each throw
+  left out. The Long Fall, the Crosswind and the Toast Rack are still two-bale rooms.
+- **The dart gun tower** is the next theme the user named. Asked what a dart gun does, they
+  chose two things: it shoots the egg along, and it pops things in his way. Not designed, not
+  begun, and not to be built until they ask.
 - **A wind tower** (`FanDef.up`) is a part made for this tower, not one of the kitchen's: a
   fan on the floor that blows up, harder than things fall here (`UPDRAUGHT`), and holds him
   over its mouth (`UPDRAUGHT_HOLD`). He bobs on it and is safe, and the hook counts that as
   going nowhere (`HOVER_IDLE`, slower than its other patience). A bale on its mouth stops it;
-  one he comes down on from the top of his bounce bursts, and the wind is back. No kitchen
+  one he comes down on from the top of his bounce bursts, and the wind is back. When the wind
+  lets him down the hook's count starts afresh; held still in the wind (under a bale that
+  landed on him, `HOVER_PINNED`) he is stuck, not bobbing, and the hook is as quick as anywhere. No kitchen
   room has one, and a theme's own part should be added the same way: an optional field, off
   everywhere else.
-- **No room is kept that the referee has not passed.** `src/sim/referee.ts` plays a room with
+- **No room is kept that the referee has not passed, or that has not been proved the long
+  way.** `src/sim/referee.ts` plays a room with
   no script: `npx tsx scripts/referee.ts tower=windy [key]`. It must find the room cannot be
   got through by doing nothing, can be got through whole, and that every throw of its answer
   has at least `ROOM` (0.75 s) to be made in. Its limits are real: it is a greedy search, and
   it passed the Scullery only by a fluke, so it proves a room possible, never impossible.
+  Read the whole report, not the first line: "a fluke with 1" under a three-bale answer is a
+  cheap way through, and has to be looked at (trace it) and usually built out. A fall on to a
+  hard floor that only cracks him is a way through too: put a pan under it.
+- The long way, for a room the referee finds no way through at all (the Flue: its lid alone is
+  worse than nothing, so a search that climbs one throw at a time never gets there): the
+  answer in `tests/towers.test.ts`, and `npx tsx scripts/cheap.ts windy <key>` finding no way
+  through with one bale or two. Say in the README which rooms stand on that and not on the
+  referee.
 - `tests/towers.test.ts` holds each tower room's intended throws: left alone he is lost, the
-  throws get him home whole with straw to spare, and each throw is needed.
+  throws get him home whole with straw to spare, each throw is needed, and each can be made
+  `ROOM / 2` early or late. Put an answer's times in the middle of their windows, not at an edge.
 - Rolling is sluggish under low gravity: slopes of 0.5, not the kitchen's 0.36, and rooms that
   lean on falling, wind and throws, not on long floors.
 
