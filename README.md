@@ -173,6 +173,16 @@ treacle gets to each tile, and it runs well ahead of him: the first two stairs c
 before he is off the stub. A bale thrown at a dry tile falls in the pan. The last stair drops
 him in at the cupboard, whose floor is as hard as any: a bale there too.
 
+And the cupboard is a dead end. A plank lies over the way down to the roost, with a keg of
+the Queen's cherry brandy under it. A bale on the tinderbox, on its gold pan high on the right
+wall, is gone in a spark; the fuse burns down the wall for three seconds, where it can be
+watched; and the bang takes the plank and the keg. It also shakes off every bale stuck to the
+wall within reach of it, which is where the last stair goes, and throws any that is loose, the
+one in the cupboard included. So the keg is lit first, the top of the stair is laid while the
+fuse burns, and the last stair and the cupboard's bale wait for the bang. Left unlit, he sits
+on the plank until the hook comes; lit late, he is on the keg when it goes. Six bales, one
+more than it takes.
+
 The Yard is the last room, and it is out of doors: the Queen is throwing the kitchen after
 him. In three places a pot comes down every four seconds, and they keep time before he is
 let go as well as after, so *when* he is let go matters. One place is where he comes down
@@ -236,7 +246,7 @@ one thing more in them, and nothing else is new:
 - **A pail of limewash** (the Cistern, the Granary) is the same thing in white: a bale on its
   pan and it pours, and under it one crack is mended.
 
-Played without a fault the house costs thirteen bales more than its hampers give back, and
+Played without a fault the house costs fourteen bales more than its hampers give back, and
 four more buy all four pails.
 
 ## Sharing
@@ -306,7 +316,7 @@ npx tsx scripts/kitchen.ts       # one run, event by event; throws as time:x,y
                                  #   npx tsx scripts/kitchen.ts room=granary 1.2:1,27.1 4.5:3,24.8 8.6:0.6,20.6
                                  #   npx tsx scripts/kitchen.ts room=breakfast 3.4:-0.6,24.5 5.8:1.95,28 9:0.4,20.4
                                  #   npx tsx scripts/kitchen.ts room=gunroom 0.5:-3.1,27 2:3.2,26 7:-3.1,27 10:-0.4,20
-                                 #   npx tsx scripts/kitchen.ts room=stillroom 1.7:-1.35,26.9 3.3:-0.45,25.3 4.9:0.45,23.7 6:2,22.6
+                                 #   npx tsx scripts/kitchen.ts room=stillroom 0.3:3.15,26.4 1.7:-1.35,26.9 3.3:-0.45,25.3 4.9:0.45,23.7 6:2,22.6
                                  #   npx tsx scripts/kitchen.ts room=yard wait=2.58 1.3:-0.4,24.2 3.1:-2.35,25.6
                                  #   (wait= runs the yard's sky for that long before he is let go)
 npx tsx scripts/rooms.ts all     # rooms.html: every room in section, with his path through it

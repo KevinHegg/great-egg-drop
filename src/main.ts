@@ -1,7 +1,7 @@
 import "./style.css";
 import { Sound } from "./audio";
 import { Stage } from "./render/stage";
-import { BOIL, Game, IDLE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
+import { BOIL, Game, IDLE, KEG_SHAKE, LEVELS, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, STEP, loadPhysics, nextEgg, roosted, runScore, toppedUp, type Carry, type GameEvent, type Input, type LevelDef } from "./sim/kitchen";
 import { LETS, PLANS, pilot, seated, tipping } from "./sim/pilot";
 import { share } from "./share";
 import { beatFrom } from "./share-link";
@@ -182,8 +182,10 @@ let shot = false;
 let fired = false;
 let holed = false;
 let blank = false;
-/** In the stillroom: a bale was thrown at a tile the treacle had not got to. */
+/** In the stillroom: a bale was thrown at a tile the treacle had not got to; and the bang shook a stair off the wall, or had him. */
 let dry = false;
+let shook = false;
+let kegged = false;
 /** He is being shown coming down from the roost above, and cannot be let go until he has landed. */
 let arriving = false;
 
@@ -205,7 +207,7 @@ const BRIEF: Record<string, [string, string]> = {
   granary: ["Learn the room: he knocks the light out.", " In the dark, mice eat a bale in five seconds"],
   breakfast: ["Toast pops three seconds after it goes in.", " A bale on the fan's gold pan is 2½ seconds of wind"],
   gunroom: ["A bale on the gold pan fires the cannon.", " Ball first: the crate has three more bales in it"],
-  stillroom: ["A bale sticks to a tile the treacle has run over.", " Build him a stair down the wall to the cupboard"],
+  stillroom: ["A bale on the tinderbox blows the plank off his way down.", " A bale sticks to a tile the treacle has run over"],
   yard: ["Pots fall in three places, every four seconds.", " Let him go just after one hits the straw below him"],
 };
 
@@ -244,7 +246,7 @@ const FEATURE: Record<string, string> = {
   granary: "A light switch, mice and a fan",
   breakfast: "A toaster and a clockwork fan",
   gunroom: "A cannon and a crate of bales",
-  stillroom: "A wall of treacle",
+  stillroom: "Treacle and a keg of brandy",
   yard: "A falling sky",
 };
 
@@ -403,6 +405,8 @@ function fresh(index = room, arrive: { x: number; y: number; turn: number } | nu
   holed = false;
   blank = false;
   dry = false;
+  shook = false;
+  kegged = false;
   accumulator = 0;
   $("toast").replaceChildren();
   drawHud(game);
@@ -541,6 +545,21 @@ function narrate(event: GameEvent, current: Game): void {
     }
     case "stuck":
       sound.squelch();
+      break;
+    case "fuse":
+      sound.straw();
+      sound.fuse();
+      toast("Fuse lit: three seconds");
+      break;
+    case "shaken":
+      sound.squelch();
+      if (!shook) toast("The bang shook a stair off the wall", "bad");
+      shook = true;
+      break;
+    case "bang":
+      sound.boom(true);
+      if (event.near) kegged = true;
+      toast(event.near ? "Too close!" : "Boom! The way down is open", event.near ? "bad" : "");
       break;
     case "lever":
       sound.click();
@@ -969,7 +988,15 @@ function coach(current: Game): void {
     if (!gun.ball && current.balls.length === 0 && !padded && !fired) hint("butt", "Next he is the shot. A bale on the bracket on the far wall, for him to be fired into");
     if (!gun.ball && gun.aboard && padded && current.idle > 0.4) hint("fire", "He is in the barrel. A bale on the gold pan, and off he goes");
   }
-  // In the stillroom: the first stair as soon as the treacle is under the end of his shelf, and each next one a step along.
+  // In the stillroom: the keg first, since its bang has the low stairs off the wall; then the stair, from the top.
+  const cask = current.kegs[0];
+  if (cask) {
+    const stuck = current.bales.filter((bale) => bale.stuck);
+    const low = stuck.some((bale) => Math.hypot(bale.x - cask.def.x, bale.y - cask.def.y) < KEG_SHAKE);
+    if (cask.lit < 0 && current.time > 0.2 && current.time < 3.4 && current.incoming.length === 0) hint("keg", "First: a bale on the tinderbox, top right. It lights the keg under the plank");
+    if (cask.lit >= 0 && !cask.gone && stuck.length >= 2 && !low) hint("bang", "Wait for the bang before the last stair: it shakes the low ones off the wall");
+    if (cask.gone && !shook && stuck.length >= 2 && !low && egg.y > cask.def.plank.y0 + 2) hint("after", "Now the last stair, beside the cupboard, and a bale on the cupboard floor");
+  }
   const wall = current.treacles[0];
   if (wall) {
     const def = wall.def;
@@ -1046,6 +1073,9 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
                 : "A pot came down on him on the feather bed, where he is slow. A bale laid across the two pegs over it is a roof: lay it after a pot has come down there, and it takes the next.",
         };
       }
+      if (kegged) {
+        return { eyebrow: "A great fall", title: "Scrambled", line: "He was in the cupboard when the keg went off under it. The fuse burns for three seconds: light it as he is let go, and the bang is over long before he gets there." };
+      }
       if (mined) {
         return { eyebrow: "A great fall", title: "Scrambled", line: "He rolled on to the mine, and it went off under him. A bale dropped on the red plate sets it off first: any time will do, so long as he is not near it." };
       }
@@ -1075,6 +1105,9 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
           return dry
             ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "That bale was thrown at a dry tile, and fell. Bales stick only where the treacle has run: wait for it to cover the tile, and then throw." }
             : { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Off the shelf and into the long pan. Bales stick to the tiles the treacle has run over: one under the end of his shelf, and he lands on it." };
+        }
+        if (shook) {
+          return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "The bang shook the low stair off the wall before he got to it. Light the keg first, as he is let go, and lay the stair by the cupboard after it has gone off." };
         }
         return { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "The stair had a step missing. Each stuck bale leans down toward the cupboard and he rolls off its low end: the next goes one tile along and lower down, and the last is beside the cupboard." };
       }
@@ -1134,6 +1167,11 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
         ? { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Through the gap and into the pan hung under it. Bridge the gap with a bale, and do it as soon as he is let go." }
         : { eyebrow: "The Queen's breakfast", title: "Sunny side up", line: "Down the hole and into her pan. A bale dropped in the hole stops it: tap it before he gets there." };
     case "caught":
+      if (current.kegs.some((keg) => !keg.gone)) {
+        return current.kegs[0]!.lit >= 0
+          ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down with the fuse still burning, and the hook was quicker. It burns for three seconds: light it as he is let go." }
+          : { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down until the hook came. There is a keg of cherry brandy under it: a bale on the tinderbox, top right, lights the fuse. Do it first." };
+      }
       if (current.cannons.some((gun) => gun.aboard)) {
         return current.cannons[0]!.ball
           ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He lay in the barrel on top of the ball until the hook came. Fire the ball first, as he is let go: it goes through the crate, and there are three more bales in that." }

@@ -16,7 +16,8 @@ Stillroom and The Yard, built to find out whether that one verb is fun,
 how one room hands him on to the next, and whether a room can bring a new contraption without
 a new control. The user's verdict on the Larder alone: "This is good."; on the first two
 rooms: "These are playing well."; on the first nine: "These all play well."; on the
-Stillroom: "a little too fiddly" (eased since; see its notes below). There is no verdict yet
+Stillroom: "a little too fiddly", and once eased "works but is a bit boring" (it has a keg of
+cherry brandy now; see its notes below). There is no verdict yet
 on the Breakfast Room or the Gun Room.
 
 Two earlier games are frozen and published beside this one. Do not merge them back or change
@@ -362,11 +363,9 @@ them in passing; they are kept as they were on purpose.
         page's `og:video` (a small MP4 of the card) over its `og:image` (a still of the
         same), with `og:title` and the address under it. See the head of `src/share-link.ts`.
         Do not put words or a file back in the `navigator.share` call: each is a bubble more.
-      - Not known, because it cannot be tried from here: whether Messages plays the film by
-        itself or shows the still with a play button. Apple's notes say a small MP4 given
-        outright in `og:video` plays in the card; older reports say a GIF in `og:image` shows
-        its first frame only, which is why it is a film and not a GIF. Ask the user what
-        they saw before building on it.
+      - The user tried it in Messages: "The card works." (They did not say in so many words
+        whether it plays by itself or wants a tap.) Older reports say a GIF in `og:image`
+        shows its first frame only, which is why it is a film and not a GIF.
       - Because one film serves every challenge, its card says "Beat my score" and the score
         is in the page's name, which is the line under the card. That is why there is a page
         a score (`scripts/beat-pages.ts`, run by `npm run build`): the game itself under
@@ -393,8 +392,6 @@ them in passing; they are kept as they were on purpose.
         card; `saved.dare` keeps the score until a run beats it, and `runOver()` adds the row
         that says how the run did against it. The run stays locked for those who have not
         finished: the link opens nothing for them.
-      - The link-only share has been tried only against a stand-in share sheet in headless
-        Chrome; the user's own try on an iPhone was of the build before it.
     - The brief now sits on the ready bar (`#brief` is inside `#ready`, `bottom: 100%`), since
       a name that wraps ("The Breakfast Room") made the bar taller and the brief was cut off.
   - Asked for next, and not built: a leaderboard, and five-character handles.
@@ -421,7 +418,7 @@ them in passing; they are kept as they were on purpose.
     walls are not blocks, and a bale beside them will not fit); the Cellar's bottom floor (the
     barrel's run); anywhere a bale on the lid would hang in the line he falls down.
     `npx tsx scripts/rooms.ts run` draws every room with his path, and is how to look.
-  - `RUN_STOCK` is 22: a faultless house costs 16 and the four pails 4 (pinned in a test).
+  - `RUN_STOCK` is 22: a faultless house costs 14 and the four pails 4 (pinned in a test).
     It is the one number to turn if straw is too tight or too easy.
 - The Stillroom's wall (`TreacleDef`): tiles, and a front that runs down from `y1` at `run`
   metres a second from `after` seconds after he is let go. `aim()` snaps a tap in the panel
@@ -441,6 +438,27 @@ them in passing; they are kept as they were on purpose.
     stairs that get him home whole went from 33 to 77. `run: 1.1` or more lets all four
     bales be thrown at one moment (at 3 s), which a test forbids: the stair is still laid
     from the top down. If it wants to be easier yet, start it sooner before running it faster.
+  - Then: "The stillroom works but is a bit boring. I wonder if we can put a plank over the
+    column that leads to the hen with a bomb or somewhat to open it??" Of five ideas put to
+    them they chose "the keg of cherry brandy", and "one more bale because it's easy to mess
+    up the treacle steps" (six now, five needed). `KegDef`: a plank over the way down, a keg
+    under it, a gold pan with a tinderbox, and a fuse of `FUSE` seconds between them.
+    - The bang is what makes it a decision and not a fifth tap: it unsticks stuck bales
+      within `KEG_SHAKE` (the bottom right of the wall, where the last stair goes) and throws
+      loose ones, so the keg is lit first and the last stair and the cupboard's bale come
+      after. Within `KEG_BLAST` he is cracked and thrown: on the plank when it goes, he is
+      broken.
+    - The fuse can be lit from the start to 3.5 s and he still gets home whole (a test pins
+      3.25). Lit at 6 to 6.5 s with the whole stair already laid he gets home cracked: the
+      bang catches him as he drops into the cupboard. Left alone, it is a rough way through.
+    - It is the house's second thing that explodes (mines are in three early rooms, and the
+      user once said a thing repeated loses its surprise). What is different here is that it
+      is wanted, it is slow enough to watch, and it undoes work done too soon.
+    - A tap at the keg itself is taken as a tap at the tinderbox (`aim()`), until it is lit.
+    - `pilot()` makes its moves in order; `inAnyOrder()` makes each at its own moment, and is
+      what the Stillroom's tests use, since its bales do not wait for one another.
+    - In the code the keg's state is `powder` in the game and `brandies` on the stage:
+      `casks` and `kegs` were already the Cellar's barrel.
 - Blocks with the look `bare` collide and are not drawn: the machine they belong to draws them.
 - New rooms have no mines, on purpose: the user said a thing repeated loses its surprise.
 - The map (`drawMap` in `src/main.ts`) is drawn from the `LevelDef`s, so a new room is on it

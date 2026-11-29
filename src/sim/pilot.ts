@@ -1,4 +1,4 @@
-import { BALE_FLIGHT, BREAKFAST, BUTTERY, CISTERN, GRANARY, GUNROOM, LARDER, PANTRY, PASTRY, SCULLERY, STILLROOM, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
+import { BALE_FLIGHT, KEG_SHAKE, BREAKFAST, BUTTERY, CISTERN, GRANARY, GUNROOM, LARDER, PANTRY, PASTRY, SCULLERY, STILLROOM, STOREY, YARD, type Game, type Input, type LevelDef } from "./kitchen";
 
 /** What a player does on a screen, as a list of things to wait for and where to put the bale. */
 export interface Move {
@@ -270,22 +270,29 @@ export const STAIR: Array<[number, number]> = [[2, 0], [3, 2], [4, 4]];
 export const CUSHION = { x: 2, y: STILLROOM.treacles[0]!.y1 - 4.7 };
 
 /**
- * The fourteenth screen played properly: three bales stuck to the wall as a stair, each as soon
- * as the treacle has run over its tile, and one on the floor of the cupboard. `stairs` as
- * numbers are times to throw each at; `tiles` is another stair than the plan's.
+ * The fourteenth screen played properly: a bale on the tinderbox as he is let go, to have the
+ * plank off the way down; two bales stuck to the wall as stairs, each as soon as the treacle
+ * has run over its tile; and after the bang, which would have them off again, the third stair
+ * and one on the floor of the cupboard. `stairs` as numbers are times to throw each at; `tiles`
+ * is another stair than the plan's; `fuse` is when the tinderbox has its bale, or never.
  */
-export function stillroomPlan(options: { stairs?: Array<boolean | number>; cushion?: boolean | number; tiles?: Array<[number, number]> } = {}): Move[] {
-  const { stairs = [true, true, true], cushion = true, tiles = STAIR } = options;
+export function stillroomPlan(options: { stairs?: Array<boolean | number>; cushion?: boolean | number; tiles?: Array<[number, number]>; fuse?: boolean | number } = {}): Move[] {
+  const { stairs = [true, true, true], cushion = true, tiles = STAIR, fuse = true } = options;
   const wall = STILLROOM.treacles[0]!;
+  const keg = STILLROOM.kegs[0]!;
   // The treacle has to be there when the bale is, and a little over.
   const wet = (y: number) => (game: Game): boolean => game.treacles[0]!.front - wall.run * (BALE_FLIGHT - 0.2) < y;
+  // What the bang would shake off or throw waits for it, where there is going to be one.
+  const banged = (game: Game): boolean => fuse === false || game.kegs[0]!.gone;
+  const shaken = (at: { x: number; y: number }): boolean => Math.hypot(at.x - keg.x, at.y - keg.y) < KEG_SHAKE;
   return [
+    ...(fuse === false ? [] : [{ when: cue(fuse, (game) => game.time > 0.2), x: keg.pan.x, y: keg.pan.y + 0.4 }]),
     ...tiles.flatMap(([col, row], index) => {
       const when = stairs[index] ?? true;
       const at = tile(col, row);
-      return when === false ? [] : [{ when: cue(when, wet(at.y)), x: at.x, y: at.y }];
+      return when === false ? [] : [{ when: cue(when, (game) => wet(at.y)(game) && (!shaken(at) || banged(game))), x: at.x, y: at.y }];
     }),
-    ...(cushion === false ? [] : [{ when: cue(cushion, (game) => game.bales.filter((bale) => bale.stuck).length >= tiles.length), x: CUSHION.x, y: CUSHION.y }]),
+    ...(cushion === false ? [] : [{ when: cue(cushion, (game) => banged(game) && game.bales.filter((bale) => bale.stuck).length >= tiles.length), x: CUSHION.x, y: CUSHION.y }]),
   ];
 }
 
@@ -340,6 +347,20 @@ export function tipping(level: LevelDef, plan: Move[]): Move[] {
 }
 
 /** A driver for tests and `?auto`: makes each move, in order, as soon as its moment comes. */
+/**
+ * The same, for a plan whose moves do not wait for one another: each is made as soon as its own
+ * moment comes, whatever has become of the rest. One a step, the first in the list first.
+ */
+export function inAnyOrder(plan: Move[]): (game: Game) => Input {
+  const left = [...plan];
+  return (game) => {
+    const index = left.findIndex((move) => move.when(game));
+    if (index < 0) return {};
+    const [move] = left.splice(index, 1);
+    return { bale: { x: move!.x, y: move!.y } };
+  };
+}
+
 export function pilot(plan: Move[]): (game: Game) => Input {
   let next = 0;
   return (game) => {

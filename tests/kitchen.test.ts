@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { BAKEHOUSE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, roosted, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
+import { BAKEHOUSE, FUSE, KEG_SHAKE, RUN_EGGS, RUN_LEVELS, RUN_POINTS, RUN_STOCK, nextEgg, roosted, runScore, toppedUp, type Carry, BOIL, BREAKFAST, BURN, BUTTERY, CAGE, CAT_LEAP, CAT_NAP, CAT_STIR, CELLAR, CISTERN, DOOR_LAPS, DOOR_TURN, FAN_RUN, GNAW, GRANARY, GUNROOM, Game, IDLE, LARDER, LEVELS, LIFT_SPEED, MILLROOM, PANTRY, PASTRY, POP, POT_FALL, RACE, RISE, SCULLERY, SEAT_IDLE, SERVERY, SKY_EVERY, STEP, STILLROOM, STOREY, TRAP_BEAT, WHEEL_TURN, WIND, YARD, loadPhysics, type GameEvent, type Input, type LevelDef } from "../src/sim/kitchen";
 import { BEAT, beatFrom, beatPage, beatTitle, shareUrl } from "../src/share-link";
-import { CUSHION, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
+import { CUSHION, inAnyOrder, tipping, GOOD_DROP, LETS, PLANS, bakehousePlan, breakfastPlan, butteryPlan, cellarPlan, cisternPlan, granaryPlan, gunroomPlan, larderPlan, millPlan, pantryPlan, pastryPlan, pilot, sculleryPlan, serveryPlan, stillroomPlan, tile, yardPlan, type Move } from "../src/sim/pilot";
 
 before(async () => {
   await loadPhysics();
@@ -1553,14 +1553,39 @@ test("gun room: every bale thrown at once never does it, and each has seconds to
   assert.ok(fire[0] >= 4.5 && fire[1] - fire[0] >= 6, `the match: ${fire}`);
 });
 
-test("stillroom: three bales stuck to the wall as a stair and one in the cupboard get him home with three stars", () => {
-  const { game, events } = timed(STILLROOM, pilot(stillroomPlan()));
-  assert.equal(game.phase, "home");
-  assert.equal(game.stars, 3);
-  assert.equal(game.cracks, 0);
-  assert.equal(game.balesLeft, STILLROOM.bales - 4);
-  assert.equal(count(events, "stuck"), 3);
+/** A go at the stillroom in which each bale is thrown at its own moment, whatever has become of the others. */
+function still(options: Parameters<typeof stillroomPlan>[0] = {}, limit = 40): { game: Game; events: Array<GameEvent & { t: number }> } {
+  return timed(STILLROOM, inAnyOrder(stillroomPlan(options)), limit);
+}
+function stillDone(options: Parameters<typeof stillroomPlan>[0]): boolean {
+  const { game } = still(options);
+  const home = game.phase === "home";
   game.dispose();
+  return home;
+}
+/** The first and last quarter second at which a bale of the stillroom's plan can be thrown and he still gets home. */
+function stillWindow(plan: (at: number) => Parameters<typeof stillroomPlan>[0], to: number): [number, number] {
+  const times: number[] = [];
+  for (let at = 0; at <= to; at += 0.25) if (stillDone(plan(at))) times.push(at);
+  return [times[0] ?? -1, times[times.length - 1] ?? -1];
+}
+
+test("stillroom: a bale on the tinderbox, three stuck to the wall as a stair and one in the cupboard get him home with three stars", () => {
+  for (const hands of [pilot, inAnyOrder]) {
+    const { game, events } = timed(STILLROOM, hands(stillroomPlan()));
+    assert.equal(game.phase, "home");
+    assert.equal(game.stars, 3);
+    assert.equal(game.cracks, 0);
+    assert.equal(STILLROOM.bales, 6);
+    assert.equal(game.balesLeft, STILLROOM.bales - 5);
+    assert.equal(count(events, "stuck"), 3);
+    assert.equal(count(events, "fuse"), 1);
+    assert.equal(count(events, "bang"), 1);
+    assert.equal(count(events, "shaken"), 0);
+    // The last stair went on after the bang, which would have had it off again.
+    assert.ok(events.filter((event) => event.type === "stuck")[2]!.t > when(events, "bang"));
+    game.dispose();
+  }
 });
 
 test("stillroom: the treacle waits for him to be let go, and a bale sticks only where it has run", () => {
@@ -1570,11 +1595,11 @@ test("stillroom: the treacle waits for him to be let go, and a bale sticks only 
   assert.equal(game.treacles[0]!.front, wall.y1, "it has not started");
   game.dispose();
   // All three stairs as he is let go: the wall is dry, they fall, and so does he.
-  const dry = timed(STILLROOM, pilot(stillroomPlan({ stairs: [0, 0, 0] })));
+  const dry = still({ stairs: [0, 0, 0], fuse: false });
   assert.equal(count(dry.events, "stuck"), 0);
   assert.equal(dry.game.phase, "fried");
   // A stuck bale stays where it was put, leaning toward the cupboard.
-  const wet = timed(STILLROOM, pilot(stillroomPlan({ cushion: false })), 5);
+  const wet = still({ cushion: false }, 5);
   const at = tile(2, 0);
   const stair = wet.game.bales.find((bale) => bale.stuck && Math.abs(bale.x - at.x) < 0.01)!;
   assert.ok(Math.abs(stair.y - at.y) < 0.01);
@@ -1589,7 +1614,7 @@ test("stillroom: with no bales, or without any one of the stairs, he is in the j
   for (let index = 0; index < 3; index += 1) {
     const stairs: Array<boolean | number> = [true, true, true];
     stairs[index] = false;
-    assert.ok(!done(STILLROOM, stillroomPlan({ stairs })), `without stair ${index + 1}`);
+    assert.ok(!stillDone({ stairs }), `without stair ${index + 1}`);
   }
 });
 
@@ -1597,13 +1622,13 @@ test("stillroom: one bale stuck to the wall is never enough, wherever it is", ()
   const wall = STILLROOM.treacles[0]!;
   for (let col = 0; col < wall.cols; col += 1) {
     for (let row = 0; row < wall.rows; row += 1) {
-      assert.ok(!done(STILLROOM, stillroomPlan({ tiles: [[col, row]] })), `only ${col},${row}`);
+      assert.ok(!stillDone({ tiles: [[col, row]] }), `only ${col},${row}`);
     }
   }
 });
 
 test("stillroom: without the bale in the cupboard he is home with a crack", () => {
-  const { game } = timed(STILLROOM, pilot(stillroomPlan({ cushion: false })));
+  const { game } = still({ cushion: false });
   assert.equal(game.phase, "home");
   assert.equal(game.cracks, 1);
   assert.equal(game.stars, 2);
@@ -1612,13 +1637,13 @@ test("stillroom: without the bale in the cupboard he is home with a crack", () =
 });
 
 test("stillroom: every bale thrown at once never does it; each stair has long to be thrown in, and the first two before he is off the stub", () => {
-  for (let at = 0; at <= 10; at += 0.25) assert.ok(!done(STILLROOM, stillroomPlan({ stairs: [at, at, at], cushion: at })), `all four at ${at}s`);
+  for (let at = 0; at <= 10; at += 0.25) assert.ok(!stillDone({ stairs: [at, at, at], cushion: at, fuse: at }), `all five at ${at}s`);
   let last = 0;
   for (let index = 0; index < 3; index += 1) {
-    const span = window(STILLROOM, (at) => {
+    const span = stillWindow((at) => {
       const stairs: Array<boolean | number> = [true, true, true];
       stairs[index] = at;
-      return stillroomPlan({ stairs });
+      return { stairs };
     }, 9);
     assert.ok(span[0] > 0 && span[1] - span[0] >= 2.75, `stair ${index + 1}: ${span}`);
     assert.ok(span[0] > last, "each is later than the one before");
@@ -1631,7 +1656,7 @@ test("stillroom: every bale thrown at once never does it; each stair has long to
 test("stillroom: the treacle runs to the kerb of the jam pan, and a stair can end on the bottom row of tiles", () => {
   const wall = STILLROOM.treacles[0]!;
   assert.equal(wall.rows, 7);
-  const low = timed(STILLROOM, pilot(stillroomPlan({ tiles: [[1, 1], [2, 3], [4, 6]] })));
+  const low = still({ tiles: [[1, 1], [2, 3], [4, 6]] });
   assert.equal(low.game.phase, "home");
   assert.equal(low.game.cracks, 0);
   const last = tile(4, 6);
@@ -1639,6 +1664,62 @@ test("stillroom: the treacle runs to the kerb of the jam pan, and a stair can en
   // It is all down in under six seconds, where it took seven to run a row less.
   assert.ok(wall.after + (wall.y1 - wall.y0) / wall.run < 6);
   low.game.dispose();
+});
+
+test("stillroom: with the keg not lit, the plank is in his way and he sits on it until the hook comes", () => {
+  const keg = STILLROOM.kegs[0]!;
+  const { game, events } = still({ fuse: false });
+  assert.equal(game.phase, "caught");
+  assert.equal(count(events, "bang"), 0);
+  assert.deepEqual(game.kegs.map((each) => [each.lit, each.gone]), [[-1, false]]);
+  // On the plank, over the way down, against the wall.
+  assert.ok(game.egg.x > keg.plank.x0 && game.egg.y > keg.plank.y1 && game.egg.y < keg.plank.y0 + 1.2, `${game.egg.x}, ${game.egg.y}`);
+  game.dispose();
+});
+
+test("stillroom: a bale on the tinderbox is gone with the spark, the fuse burns three seconds, and the bang takes the plank", () => {
+  const keg = STILLROOM.kegs[0]!;
+  const fresh = new Game(STILLROOM);
+  // A tap at the keg is a tap at its tinderbox, until the fuse is lit.
+  const seat = fresh.aim(keg.pan.x, keg.pan.y + 0.3);
+  assert.deepEqual(fresh.aim(keg.x, keg.y), seat);
+  assert.ok(Math.abs(seat.x - keg.pan.x) < 0.01 && seat.y > keg.pan.y);
+  fresh.dispose();
+  const { game, events } = still({ stairs: [false, false, false], cushion: false }, 6);
+  const lit = when(events, "fuse");
+  const bang = when(events, "bang");
+  assert.ok(Math.abs(bang - lit - FUSE) < 0.05, `the bang is ${(bang - lit).toFixed(2)}s after the spark`);
+  assert.equal(game.bales.length, 0, "the bale that struck it is gone");
+  assert.equal(game.balesLeft, STILLROOM.bales - 1);
+  assert.equal(game.kegs[0]!.gone, true);
+  // Once it is lit, a tap there is a tap like any other.
+  assert.notDeepEqual(game.aim(keg.x, keg.y), seat);
+  game.dispose();
+});
+
+test("stillroom: the bang shakes off a bale stuck near it and leaves one that is not; so the last stair waits for it", () => {
+  const keg = STILLROOM.kegs[0]!;
+  const far = (col: number, row: number): number => Math.hypot(tile(col, row).x - keg.x, tile(col, row).y - keg.y);
+  assert.ok(far(4, 4) < KEG_SHAKE && far(3, 2) > KEG_SHAKE && far(2, 0) > KEG_SHAKE);
+  // The whole stair laid as soon as it can be, and the keg lit late: the bang has the last stair off before he is on it.
+  const { game, events } = still({ stairs: [true, true, 3.6], cushion: 4.6, fuse: 2 });
+  assert.equal(count(events, "stuck"), 3);
+  assert.equal(count(events, "shaken"), 1);
+  assert.equal(when(events, "shaken"), when(events, "bang"));
+  assert.equal(game.bales.filter((bale) => bale.stuck).length, 2);
+  assert.equal(game.phase, "fried");
+  game.dispose();
+});
+
+test("stillroom: the keg can be lit at any time in the first three seconds and more, and it is the end of him if he is on it", () => {
+  const span = stillWindow((at) => ({ fuse: at }), 8);
+  assert.ok(span[0] === 0 && span[1] >= 3.25, `the fuse: ${span}`);
+  // Lit so late that he is on the plank when it goes off.
+  const { game, events } = still({ stairs: [true, true, 3.6], cushion: 4.6, fuse: 8 });
+  const bang = events.find((event) => event.type === "bang") as Extract<GameEvent, { type: "bang" }>;
+  assert.equal(bang.near, true);
+  assert.equal(game.phase, "broken");
+  game.dispose();
 });
 
 test("the house is fifteen rooms, each under the last, and only the bottom one is home", () => {
@@ -1820,9 +1901,9 @@ test("egg run: the whole house can be done on the cart he starts with, with a ba
     assert.equal(eggs, RUN_EGGS + (tip ? 2 : 0));
     assert.equal(carry.cracks, 0);
     assert.equal(made, 0, "and the hens never have to make the cart up");
-    // Played without a fault the house wants thirteen bales more than its three hampers give
+    // Played without a fault the house wants fourteen bales more than its three hampers give
     // back, and four more for the four pails.
-    assert.equal(RUN_STOCK - least, tip ? 17 : 13);
+    assert.equal(RUN_STOCK - least, tip ? 18 : 14);
     assert.ok(least >= 2 && least <= 9, `some over, and not so much that straw is no worry: ${least}`);
     // What is saved at the bottom is the cart as it stands there.
     assert.equal(runScore(RUN_LEVELS.length, RUN_EGGS, carry.bales), 15 * RUN_POINTS.room + RUN_EGGS * RUN_POINTS.egg + carry.bales * RUN_POINTS.bale);

@@ -591,6 +591,31 @@ export interface TreacleDef {
   run: number;
 }
 
+/**
+ * A keg of cherry brandy under a plank, with a slow match to it. The plank is across the way he
+ * has to go, and the keg is the only thing that will shift it. A bale on the gold pan strikes
+ * the tinderbox there and is gone; the fuse burns from the pan to the keg in `FUSE` seconds,
+ * where it can be watched; and the bang takes the plank and the keg with it. It also shakes
+ * loose every bale stuck to a wall within `KEG_SHAKE` of it, throws every loose one, and has
+ * him if he is within `KEG_BLAST`: cracked and thrown. So it is lit before what is near it is built.
+ */
+export interface KegDef {
+  /** The middle of the keg. */
+  x: number;
+  y: number;
+  /** The top face of the plank, from one end to the other. */
+  plank: { x0: number; y0: number; x1: number; y1: number };
+  pan: { x: number; y: number; w: number };
+  /** The way the fuse goes, from the pan to the keg. */
+  fuse: Array<{ x: number; y: number }>;
+}
+export const FUSE = 3;
+export const KEG_BLAST = 3.2;
+export const KEG_SHAKE = 4.8;
+export const KEG_SHOVE = 9;
+/** How thick a keg's plank is. */
+export const PLANK_THICK = 0.3;
+
 /** A mine: the middle of its plate, which lies in the face of a shelf; how that shelf leans; and how wide the plate is. */
 export interface MineDef {
   x: number;
@@ -650,6 +675,7 @@ export interface LevelDef {
   cannons: CannonDef[];
   crates: CrateDef[];
   treacles: TreacleDef[];
+  kegs: KegDef[];
   pails: PailDef[];
   skies: SkyDef[];
   pits: PitDef[];
@@ -769,6 +795,7 @@ export const LARDER: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   cats: [{ x: MOUSER_X, y: lowAt(MOUSER_X), x0: -4, x1: 1.9, y0: lowAt(1.9) - 0.4, y1: 21.25 }],
   skies: [],
@@ -845,6 +872,13 @@ function lowered(level: LevelDef, by: number): LevelDef {
     })),
     crates: level.crates.map((crate) => ({ ...crate, y: crate.y - by, rope: crate.rope - by })),
     treacles: level.treacles.map((each) => ({ ...each, y0: each.y0 - by, y1: each.y1 - by })),
+    kegs: level.kegs.map((keg) => ({
+      ...keg,
+      y: keg.y - by,
+      plank: { ...keg.plank, y0: keg.plank.y0 - by, y1: keg.plank.y1 - by },
+      pan: { ...keg.pan, y: keg.pan.y - by },
+      fuse: keg.fuse.map((point) => ({ x: point.x, y: point.y - by })),
+    })),
     pails: level.pails.map((each) => ({ ...each, y: each.y - by })),
     barrels: level.barrels.map((barrel) => ({
       ...barrel,
@@ -1008,6 +1042,7 @@ const SCULLERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [
@@ -1138,6 +1173,7 @@ const MILL_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [
@@ -1266,6 +1302,7 @@ const BUTTERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [{ x: TURN.x, y: TURN.y - DRUM + 0.05, w: 2.1, pan: TURN.y - DRUM - 0.8, hung: true }],
@@ -1384,6 +1421,7 @@ const CISTERN_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [{ x: -3.1, y: VAT.lip - GUTTER.drop, w: 1.8, pan: 16.85, hung: true }],
@@ -1502,6 +1540,7 @@ const SERVERY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [],
@@ -1614,6 +1653,7 @@ const CELLAR_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [{ x: VAULT.x, y: skidAt(SKID.end), w: VAULT.w, pan: VAULT.pan, hung: true }],
@@ -1724,6 +1764,7 @@ const BAKEHOUSE_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [],
@@ -1852,6 +1893,7 @@ const PASTRY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [{ x: RANGE.pit, y: RANGE.top, w: RANGE.w, pan: RANGE.pan, hung: false }],
@@ -1987,6 +2029,7 @@ const PANTRY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [{ x: SKILLET.x, y: SKILLET.pan + 1.6, w: SKILLET.w, pan: SKILLET.pan, hung: true }],
@@ -2125,6 +2168,7 @@ const GRANARY_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [LOFT_GAP.pit, { x: BEHIND.x, y: underAt(FLOOR_X0), w: BEHIND.w, pan: BEHIND.pan, hung: true }, UNDER_GAP.pit],
@@ -2228,6 +2272,7 @@ const BREAKFAST_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [TILE_GAP.pit],
@@ -2345,6 +2390,7 @@ const GUNROOM_HERE: LevelDef = {
   cannons: [{ breech: GUN.breech, muzzle: GUN.muzzle, bore: GUN.bore, pan: GUN.pan }],
   crates: [{ x: CRATE.x, y: CRATE.y, half: CRATE.half, bales: 3, rope: deckAt(CRATE.x) - 0.3 }],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [],
   pits: [GUN_GAP.pit],
@@ -2382,6 +2428,22 @@ const CUPBOARD = { x0: 1.2, roof: 1.5, top: 25.2, floor: 21.9, end: 2.6 };
 const jarsAt = (x: number): number => CUPBOARD.top - 0.36 * (x - CUPBOARD.roof);
 const boardAt = (x: number): number => CUPBOARD.floor - 0.36 * (x - CUPBOARD.x0);
 const STILL_ROOST = 2.05;
+/**
+ * The plank over the way down to the roost, which carries the cupboard's floor on to the wall;
+ * the keg of cherry brandy on a bracket under it; and the tinderbox, on a bracket of its own
+ * over the shelf of jars, with the fuse down the wall between them.
+ */
+const KEG: KegDef = {
+  x: 3.45,
+  y: boardAt(3.45) - PLANK_THICK - 0.42,
+  plank: { x0: CUPBOARD.end, y0: boardAt(CUPBOARD.end), x1: 4, y1: boardAt(4) },
+  pan: { x: 3.15, y: 26.1, w: 1.6 },
+  fuse: [
+    { x: 3.72, y: 25.9 },
+    { x: 3.72, y: boardAt(3.72) + 0.25 },
+    { x: 3.5, y: boardAt(3.45) - PLANK_THICK - 0.05 },
+  ],
+};
 /** The jam pan, over the rest of the floor. */
 const JAM = { x0: -3.9, x1: CUPBOARD.x0 - 0.3, y: 17.6, pan: 15.4 };
 
@@ -2393,7 +2455,10 @@ const JAM = { x0: -3.9, x1: CUPBOARD.x0 - 0.3, y: 17.6, pan: 15.4 };
  * what lands on it wallows down it and off the low end. His way is a stair of them, each a
  * step along from the last and no more than a bale's fall below it, and the last under the
  * edge of the cupboard's shelf. The treacle runs down ahead of him, so the stair is laid from
- * the top. The cupboard's floor is as hard as any other. Five bales.
+ * the top. The cupboard's floor is as hard as any other, and a dead end: a plank lies over the
+ * way down to the roost, and what shifts it is the keg of cherry brandy under it, lit from the
+ * tinderbox on the wall. Its bang has the low stairs off the wall, so it is lit first and the
+ * last stair is laid after. Six bales, and five are wanted.
  */
 const STILLROOM_HERE: LevelDef = {
   key: "stillroom",
@@ -2406,7 +2471,7 @@ const STILLROOM_HERE: LevelDef = {
   bottom: 13,
   start: { x: -3.3, y: 30.2 },
   shove: -3,
-  bales: 5,
+  bales: 6,
   spare: 1,
   blocks: [
     box(-4.8, 12.6, -4, 31.4, "wall"),
@@ -2448,6 +2513,7 @@ const STILLROOM_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [TREACLE],
+  kegs: [KEG],
   pails: [],
   skies: [],
   pits: [{ x: (JAM.x0 + JAM.x1) / 2, y: JAM.y, w: JAM.x1 - JAM.x0, pan: JAM.pan, hung: true }],
@@ -2557,6 +2623,7 @@ const YARD_HERE: LevelDef = {
   cannons: [],
   crates: [],
   treacles: [],
+  kegs: [],
   pails: [],
   skies: [
     // One, two, three: where he comes down, then the gap, then the feather bed. Each bale goes after its own pot.
@@ -2717,6 +2784,9 @@ export type GameEvent =
   | { type: "holed"; id: number; x: number; y: number }
   | { type: "thud"; x: number; y: number }
   | { type: "stuck"; id: number; x: number; y: number }
+  | { type: "fuse"; x: number; y: number }
+  | { type: "bang"; near: boolean; x: number; y: number }
+  | { type: "shaken"; id: number; x: number; y: number }
   | { type: "caged"; x: number; y: number }
   | { type: "warn" }
   | { type: "caught" }
@@ -2918,6 +2988,8 @@ export class Game {
   /** Each toaster: the bale in it, and when it will pop. */
   private readonly racks: Array<{ def: ToasterDef; bale: Bale | null; popAt: number }> = [];
   /** Each cannon: which way it throws, how long its bore is, and whether the ball is still in it. */
+  /** Each keg: its pan, its plank while it has one, and when its fuse was lit (before that, -1). */
+  private readonly powder: Array<{ def: KegDef; pan: RAPIER.Collider; plank: RAPIER.Collider | null; litAt: number }> = [];
   private readonly guns: Array<{ def: CannonDef; pan: RAPIER.Collider; u: { x: number; y: number }; length: number; ball: boolean; firedAt: number }> = [];
   /** What a cannon is made of: a ball leaving it is not stopped by its own barrel. */
   private readonly bores = new Set<number>();
@@ -3275,6 +3347,19 @@ export class Game {
       this.soft.add(plate.handle);
       this.guns.push({ def, pan: this.plate(def.pan), u, length, ball: true, firedAt: -1 });
     }
+    for (const def of level.kegs) {
+      const board = def.plank;
+      const turn = Math.atan2(board.y1 - board.y0, board.x1 - board.x0);
+      const plank = this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(Math.hypot(board.x1 - board.x0, board.y1 - board.y0) / 2, PLANK_THICK / 2, 1)
+          .setTranslation((board.x0 + board.x1) / 2 + (Math.sin(turn) * PLANK_THICK) / 2, (board.y0 + board.y1) / 2 - (Math.cos(turn) * PLANK_THICK) / 2, 0)
+          .setRotation(quat(turn))
+          .setFriction(0.8)
+          .setRestitution(0),
+        ground,
+      );
+      this.powder.push({ def, pan: this.plate(def.pan), plank, litAt: -1 });
+    }
     for (const def of level.crates) {
       const collider = def.wicker ? null : this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.half, def.half, 1).setTranslation(def.x, def.y, 0).setFriction(0.8).setRestitution(0), ground);
       this.boxes.push({ def, collider, whole: true });
@@ -3428,6 +3513,11 @@ export class Game {
   /** Cannon balls in the air. */
   get balls(): Array<{ id: number; x: number; y: number }> {
     return this.shots.map((shot) => ({ id: shot.id, x: shot.x, y: shot.y }));
+  }
+
+  /** Each keg: how long its fuse has been burning (before it is lit, -1), and whether it has gone off and taken its plank. */
+  get kegs(): Array<{ def: KegDef; lit: number; gone: boolean }> {
+    return this.powder.map((cask) => ({ def: cask.def, lit: cask.litAt < 0 ? -1 : Math.min(FUSE, this.time - cask.litAt), gone: cask.plank === null }));
   }
 
   /** Each wall of treacle, and how far down it has run: the height of its front. */
@@ -3665,6 +3755,13 @@ export class Game {
       if (socket.seat && this.free(socket.x, socket.seat.y, socket.seat.turn)) return { x: socket.x, y: socket.seat.y, turn: socket.seat.turn };
       return { x: socket.x, y: this.lifted(socket.x, ay), turn: 0 };
     }
+    for (const cask of this.powder) {
+      // A tap at a keg, or at its tinderbox, is a bale on the tinderbox's pan: until that is done once.
+      const def = cask.def;
+      if (cask.litAt >= 0) continue;
+      const box = Math.abs(x - def.pan.x) < def.pan.w / 2 + 0.3 && y > def.pan.y - 0.5 && y < def.pan.y + 1.6;
+      if (box || Math.hypot(x - def.x, y - def.y) < 0.9) return { x: def.pan.x, y: def.pan.y + BALE_H / 2 + 0.03, turn: 0 };
+    }
     for (const treacle of level.treacles) {
       // A tap at a tiled wall is a bale at the middle of that tile, if the treacle will have got
       // there by the time the bale does.
@@ -3781,6 +3878,7 @@ export class Game {
     this.blow();
     this.toast();
     this.fire();
+    this.fuse();
     this.rain();
     this.gather();
     this.pour();
@@ -4703,6 +4801,71 @@ export class Game {
         this.events.push({ type: "mend", cracks: this.cracks, x: p.x, y: p.y });
       }
       pail.done = true;
+    }
+  }
+
+  /**
+   * A keg's fuse is lit by a bale on its pan, which is gone with the spark; and when the fuse
+   * has burnt down the keg goes off, and takes its plank with it. What is near is shaken:
+   * a bale stuck to a wall comes off it, a loose one is thrown, and he is cracked and thrown.
+   */
+  private fuse(): void {
+    for (const cask of this.powder) {
+      const def = cask.def;
+      if (cask.litAt < 0) {
+        const bale = this.pressed(cask.pan);
+        if (!bale) continue;
+        this.scrap(bale);
+        cask.litAt = this.time;
+        this.events.push({ type: "fuse", x: def.pan.x, y: def.pan.y });
+        continue;
+      }
+      if (!cask.plank || this.time < cask.litAt + FUSE) continue;
+      this.world.removeCollider(cask.plank, true);
+      cask.plank = null;
+      const thrown = (at: { x: number; y: number }, reach: number): { x: number; y: number } | null => {
+        const away = { x: at.x - def.x, y: at.y - def.y };
+        const far = Math.hypot(away.x, away.y);
+        if (far > reach) return null;
+        // Harder the nearer; and something right on it goes straight up.
+        const push = (KEG_SHOVE * (1 - (0.6 * far) / reach)) / Math.max(far, 0.05);
+        return far > 0.05 ? { x: away.x * push, y: away.y * push + 2 } : { x: 0, y: KEG_SHOVE };
+      };
+      for (const bale of this.live) {
+        if (bale.held || bale.tank) continue;
+        const at = bale.body.translation();
+        const toss = thrown(at, KEG_SHAKE);
+        if (!toss) continue;
+        if (bale.stuck) {
+          bale.stuck = false;
+          bale.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+          this.events.push({ type: "shaken", id: bale.id, x: at.x, y: at.y });
+          // Off the wall, and no more than that.
+          bale.body.setLinvel({ x: toss.x * 0.25, y: 1, z: 0 }, true);
+          continue;
+        }
+        bale.body.setLinvel({ x: toss.x, y: toss.y, z: 0 }, true);
+        bale.body.setAngvel({ x: 0, y: 0, z: -toss.x }, true);
+      }
+      const p = this.eggBody.translation();
+      const toss = this.phase === "run" && !this.flight ? thrown(p, KEG_BLAST) : null;
+      this.events.push({ type: "bang", near: toss !== null, x: def.x, y: def.y });
+      if (!toss) continue;
+      const v = this.eggBody.linvel();
+      this.eggBody.setLinvel({ x: v.x + toss.x, y: Math.max(v.y, 0) + toss.y, z: 0 }, true);
+      this.knockUntil = this.time + KNOCK_GRACE;
+      if (this.gilt) {
+        this.gilt = false;
+        this.events.push({ type: "flake", x: p.x, y: p.y });
+        continue;
+      }
+      this.cracks += 1;
+      if (this.cracks > SHELL) {
+        this.phase = "broken";
+        this.events.push({ type: "broken", x: p.x, y: p.y });
+        return;
+      }
+      this.events.push({ type: "crack", cracks: this.cracks, x: p.x, y: p.y });
     }
   }
 

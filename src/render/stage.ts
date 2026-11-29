@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import {
   BALE_H,
-  BALE_W, BALL_R, CAT_LEAP, CAT_STIR,
+  BALE_W, BALL_R, FUSE, PLANK_THICK, CAT_LEAP, CAT_STIR,
   DOOR_SLOT,
   DOOR_WALL,
   EGG,
@@ -21,6 +21,7 @@ import {
   type LiftDef,
   type Port,
   type TankDef,
+  type KegDef,
   type TreacleDef,
   type WheelDef,
 } from "../sim/kitchen";
@@ -42,6 +43,9 @@ const SHOW_W = 9.3;
 const SHOW_H = 19.5;
 const FOV = 24;
 const RAD = 180 / Math.PI;
+/** How far out from the back wall a keg's fuse runs: in front of the shelves it passes. */
+const FUSE_Z = 0.86;
+const FUSE_THICK = 0.12;
 /** How far back on her floor the cat keeps, so that he goes by in front of her. */
 const CAT_Z = -0.66;
 /** The top of the first room: the others are written as if they stood there. */
@@ -244,8 +248,10 @@ export class Stage {
   /** The parts of the King that are shell, and whether they are painted gold just now. */
   private skin: pc.Entity[] = [];
   private gilded = false;
+  /** Each keg: what goes with the bang, and its fuse, a length at a time, with the spark that runs along it. */
+  private brandies: Array<{ def: KegDef; plank: pc.Entity; keg: pc.Entity; way: Array<{ x: number; y: number }>; cord: pc.Entity[]; spark: pc.Entity; sparked: number }> = [];
   /** Bales that are stuck to a wall, and have their treacle behind them. */
-  private readonly glued = new Set<number>();
+  private glued = new Map<number, pc.Entity[]>();
   /** The mice at each bale: pairs of eyes. */
   private readonly eyes = new Map<number, pc.Entity[]>();
   private lookY = 22;
@@ -567,6 +573,7 @@ export class Stage {
     this.shots.clear();
     this.boxes = [];
     this.syrups = [];
+    this.brandies = [];
     this.pails = [];
     this.glued.clear();
     this.eyes.clear();
@@ -605,6 +612,7 @@ export class Stage {
       this.buildCannons(level, here);
       this.buildCrates(level, here);
       this.buildTreacles(level, here);
+      this.buildKegs(level, here);
       this.buildPails(level, here);
       this.buildCages(level);
       this.buildPans(level);
@@ -1816,6 +1824,72 @@ export class Stage {
     }
   }
 
+  /**
+   * A keg of cherry brandy on a bracket under the plank it is there to shift; the tinderbox, on
+   * a gold pan of its own; and the fuse between them, which is drawn a length at a time so that
+   * it can be seen to burn away.
+   */
+  private buildKegs(level: LevelDef, here: boolean): void {
+    const m = this.m;
+    for (const def of level.kegs) {
+      const board = def.plank;
+      const long = Math.hypot(board.x1 - board.x0, board.y1 - board.y0);
+      const turn = Math.atan2(board.y1 - board.y0, board.x1 - board.x0);
+      const plank = this.group("plank", this.scene, [(board.x0 + board.x1) / 2 + (Math.sin(turn) * PLANK_THICK) / 2, (board.y0 + board.y1) / 2 - (Math.cos(turn) * PLANK_THICK) / 2, 0], [0, 0, turn * RAD]);
+      this.shape("box", plank, [0, 0, 0], [long, PLANK_THICK, 1.5], m.oak);
+      for (const along of [-0.3, 0.3]) this.shape("box", plank, [along * long, 0, 0], [0.1, PLANK_THICK + 0.05, 1.56], m.iron);
+      // The keg, with the Queen's cherries on it, and the bracket it stands on: both go with the bang.
+      const keg = this.group("keg", this.scene, [def.x, def.y, 0.15]);
+      this.shape("cylinder", keg, [0, 0, 0], [0.74, 0.76, 0.74], m.oak);
+      this.shape("cylinder", keg, [0, 0, 0], [0.8, 0.3, 0.8], m.jellyRed);
+      for (const up of [-0.27, 0.27]) this.shape("cylinder", keg, [0, up, 0], [0.79, 0.07, 0.79], m.iron);
+      this.shape("cylinder", keg, [0, 0.4, 0], [0.5, 0.06, 0.5], m.oakDark);
+      this.shape("box", keg, [(level.right - def.x) / 2, -0.43, -0.1], [level.right - def.x + 0.9, 0.09, 0.9], m.oakDark);
+      this.shape("box", keg, [level.right - def.x - 0.06, -0.7, -0.1], [0.09, 0.5, 0.5], m.oakDark);
+      // The pan, on a bracket from the wall, with the tinderbox at the back of it.
+      this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
+      this.shape("box", this.scene, [(level.right + def.pan.x) / 2, def.pan.y - 0.1, -0.5], [level.right - def.pan.x, 0.09, 0.1], m.oakDark, [0, 0, 0], true);
+      this.shape("box", this.scene, [level.right - 0.08, def.pan.y - 0.4, -0.5], [0.09, 0.6, 0.1], m.oakDark, [0, 0, 0], true);
+      this.shape("box", this.scene, [def.pan.x + def.pan.w / 2 - 0.3, def.pan.y + 0.16, -0.72], [0.42, 0.26, 0.24], m.iron, [0, 0, 0], true);
+      this.shape("box", this.scene, [def.pan.x + def.pan.w / 2 - 0.3, def.pan.y + 0.31, -0.72], [0.46, 0.05, 0.28], m.gold, [0, 0, 0], true);
+      // The fuse: from the tinderbox, down the wall, to the keg.
+      const way = [{ x: def.pan.x + def.pan.w / 2 - 0.3, y: def.pan.y + 0.1 }, ...def.fuse];
+      const cord = way.slice(1).map(() => this.shape("box", this.scene, [0, 0, 0], [0.1, FUSE_THICK, FUSE_THICK], m.char));
+      const spark = this.shape("sphere", this.scene, [0, 0, FUSE_Z], [0.22, 0.22, 0.22], m.fire);
+      spark.enabled = false;
+      const made = { def, plank, keg, way, cord, spark, sparked: 0 };
+      this.burn(made, -1);
+      if (here) this.brandies.push(made);
+    }
+  }
+
+  /** Draw a keg's fuse as it is when it has been burning this long: what is burnt is gone, and the spark is at the end of what is left. */
+  private burn(keg: (typeof this.brandies)[number], lit: number): { x: number; y: number } {
+    const lengths = keg.cord.map((_, index) => Math.hypot(keg.way[index + 1]!.x - keg.way[index]!.x, keg.way[index + 1]!.y - keg.way[index]!.y));
+    let gone = lit < 0 ? 0 : (lengths.reduce((sum, each) => sum + each, 0) * Math.min(FUSE, lit)) / FUSE;
+    let at = keg.way[0]!;
+    let found = false;
+    keg.cord.forEach((piece, index) => {
+      const from = keg.way[index]!;
+      const to = keg.way[index + 1]!;
+      const long = lengths[index]!;
+      const burnt = Math.min(long, gone);
+      gone -= burnt;
+      const left = long - burnt;
+      piece.enabled = left > 0.02;
+      const start = { x: from.x + ((to.x - from.x) * burnt) / long, y: from.y + ((to.y - from.y) * burnt) / long };
+      if (!found && left > 0.02) {
+        at = start;
+        found = true;
+      }
+      if (!piece.enabled) return;
+      piece.setLocalPosition((start.x + to.x) / 2, (start.y + to.y) / 2, FUSE_Z);
+      piece.setLocalScale(left, FUSE_THICK, FUSE_THICK);
+      piece.setLocalEulerAngles(0, 0, Math.atan2(to.y - from.y, to.x - from.x) * RAD);
+    });
+    return found ? at : keg.way[keg.way.length - 1]!;
+  }
+
   /** Put the lights out, or on: 0 is day, 1 is as dark as it gets. What glows in the dark goes on glowing. */
   private dim(gloom: number): void {
     if (gloom === this.gloomSet) return;
@@ -2265,6 +2339,27 @@ export class Stage {
       });
     });
 
+    game.kegs.forEach((state, index) => {
+      const keg = this.brandies[index];
+      if (!keg) return;
+      keg.plank.enabled = !state.gone;
+      keg.keg.enabled = !state.gone;
+      const at = this.burn(keg, state.gone ? FUSE : state.lit);
+      const burning = state.lit >= 0 && !state.gone;
+      keg.spark.enabled = burning;
+      if (!burning) return;
+      const big = 0.3 + 0.16 * Math.abs(Math.sin(this.clock * 31));
+      keg.spark.setLocalPosition(at.x, at.y, FUSE_Z);
+      keg.spark.setLocalScale(big, big, big);
+      // It spits as it goes.
+      if (this.clock - keg.sparked > 0.07) {
+        keg.sparked = this.clock;
+        const a = Math.sin(this.clock * 91.7);
+        const b = Math.cos(this.clock * 57.3);
+        this.puff([at.x, at.y, FUSE_Z], a > 0 ? this.m.fire : this.m.ember, 0.09, 0.3, [a * 1.4 - 0.6, 1 + b, b * 0.8]);
+      }
+    });
+
     const live = new Set<number>();
     for (const bale of game.bales) {
       live.add(bale.id);
@@ -2277,9 +2372,13 @@ export class Stage {
       entity.setLocalEulerAngles(0, 0, bale.turn * RAD);
       if (bale.stuck && !this.glued.has(bale.id)) {
         // What holds it to the wall: treacle behind it, and a run of it down its face.
-        this.glued.add(bale.id);
-        this.shape("box", entity, [0, 0, (BACK - 0.45) / 2 + 0.05], [BALE_W * 0.86, BALE_H * 0.8, -0.45 - BACK], this.m.treacle);
-        for (const along of [-0.5, 0.1, 0.55]) this.shape("sphere", entity, [along, BALE_H / 2 - 0.02, 0.2 - along * 0.3], [0.34, 0.1, 0.5], this.m.treacle);
+        const glue = [this.shape("box", entity, [0, 0, (BACK - 0.45) / 2 + 0.05], [BALE_W * 0.86, BALE_H * 0.8, -0.45 - BACK], this.m.treacle)];
+        for (const along of [-0.5, 0.1, 0.55]) glue.push(this.shape("sphere", entity, [along, BALE_H / 2 - 0.02, 0.2 - along * 0.3], [0.34, 0.1, 0.5], this.m.treacle));
+        this.glued.set(bale.id, glue);
+      } else if (!bale.stuck && this.glued.has(bale.id)) {
+        // Shaken off the wall: the treacle behind it stays behind, and it keeps the smear on its face.
+        this.glued.get(bale.id)![0]!.destroy();
+        this.glued.delete(bale.id);
       }
       // The mice: one pair of eyes as soon as it is down, then more, and all of them at it at the end.
       const pairs = bale.gnawed > 0 || dark ? Math.min(MICE.length, 1 + Math.floor(bale.gnawed * MICE.length)) : 0;
@@ -3036,6 +3135,26 @@ export class Stage {
         break;
       case "stuck":
         this.burst(event.x, event.y, m.treacle, 9, 0.2, 2.6);
+        break;
+      case "shaken":
+        this.burst(event.x, event.y, m.treacle, 12, 0.22, 3.4);
+        this.burst(event.x, event.y, m.hay, 6, 0.3, 2.5);
+        break;
+      case "fuse":
+        this.burst(event.x, event.y + 0.3, m.hay, 16, 0.4, 5);
+        this.burst(event.x, event.y + 0.3, m.fire, 8, 0.2, 4);
+        this.burst(event.x, event.y + 0.3, m.steam, 5, 0.5, 1.6);
+        break;
+      case "bang":
+        this.burst(event.x, event.y + 0.3, m.fire, 22, 0.6, 7.5);
+        this.burst(event.x, event.y + 0.3, m.ember, 14, 0.4, 5.5);
+        this.burst(event.x, event.y + 0.6, m.steam, 10, 0.8, 2.6);
+        // The plank, the keg, and what was in the keg.
+        this.burst(event.x, event.y + 0.6, m.oak, 16, 0.24, 8);
+        this.burst(event.x, event.y + 0.3, m.oakDark, 10, 0.18, 7);
+        this.burst(event.x, event.y + 0.3, m.iron, 5, 0.14, 8);
+        this.burst(event.x, event.y + 0.3, m.jellyRed, 24, 0.2, 6.5);
+        this.shake = Math.max(this.shake, 1);
         break;
       case "pounce":
         this.burst(event.x, event.y + 0.3, m.dust, 10, 0.3, 4);
