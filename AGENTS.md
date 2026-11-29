@@ -464,7 +464,11 @@ them in passing; they are kept as they were on purpose.
     column that leads to the hen with a bomb or somewhat to open it??" Of five ideas put to
     them they chose "the keg of cherry brandy", and "one more bale because it's easy to mess
     up the treacle steps" (six now, five needed). `KegDef`: a plank over the way down, a keg
-    under it, a gold pan with a tinderbox, and a fuse of `FUSE` seconds between them.
+    under it, a blasting box whose handle is the gold pan, and a fuse of `FUSE` seconds
+    between them. It was a tinderbox on a pan at first. The user: "let's make the detonator
+    look like the one used by miners or Wiley coyote in the cartoon. It has a handle bar that
+    you push down to start the fuse." So the pan stands `PLUNGE` over the box, on a rod, and
+    the bale that lands on it drives it down (the pan's collider goes down with it).
     - The bang is what makes it a decision and not a fifth tap: it unsticks stuck bales
       within `KEG_SHAKE` (the bottom right of the wall, where the last stair goes) and throws
       loose ones, so the keg is lit first and the last stair and the cupboard's bale come
@@ -476,7 +480,7 @@ them in passing; they are kept as they were on purpose.
     - It is the house's second thing that explodes (mines are in three early rooms, and the
       user once said a thing repeated loses its surprise). What is different here is that it
       is wanted, it is slow enough to watch, and it undoes work done too soon.
-    - A tap at the keg itself is taken as a tap at the tinderbox (`aim()`), until it is lit.
+    - A tap at the keg itself, or at the box, is taken as a tap at the handle (`aim()`), until it is lit.
     - `pilot()` makes its moves in order; `inAnyOrder()` makes each at its own moment, and is
       what the Stillroom's tests use, since its bales do not wait for one another.
     - In the code the keg's state is `powder` in the game and `brandies` on the stage:

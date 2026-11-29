@@ -1627,7 +1627,7 @@ function stillWindow(plan: (at: number) => Parameters<typeof stillroomPlan>[0], 
   return [times[0] ?? -1, times[times.length - 1] ?? -1];
 }
 
-test("stillroom: a bale on the tinderbox, three stuck to the wall as a stair and one in the cupboard get him home with three stars", () => {
+test("stillroom: a bale on the plunger, three stuck to the wall as a stair and one in the cupboard get him home with three stars", () => {
   for (const hands of [pilot, inAnyOrder]) {
     const { game, events } = timed(STILLROOM, hands(stillroomPlan()));
     assert.equal(game.phase, "home");
@@ -1734,10 +1734,10 @@ test("stillroom: with the keg not lit, the plank is in his way and he sits on it
   game.dispose();
 });
 
-test("stillroom: a bale on the tinderbox is gone with the spark, the fuse burns three seconds, and the bang takes the plank", () => {
+test("stillroom: a bale on the plunger is gone with the spark, the fuse burns three seconds, and the bang takes the plank", () => {
   const keg = STILLROOM.kegs[0]!;
   const fresh = new Game(STILLROOM);
-  // A tap at the keg is a tap at its tinderbox, until the fuse is lit.
+  // A tap at the keg is a tap at its plunger, until the fuse is lit.
   const seat = fresh.aim(keg.pan.x, keg.pan.y + 0.3);
   assert.deepEqual(fresh.aim(keg.x, keg.y), seat);
   assert.ok(Math.abs(seat.x - keg.pan.x) < 0.01 && seat.y > keg.pan.y);

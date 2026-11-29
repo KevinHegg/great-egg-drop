@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import {
   BALE_H,
-  BALE_W, BALL_R, FUSE, PLANK_THICK, CAT_LEAP, CAT_STIR,
+  BALE_W, BALL_R, FUSE, PLANK_THICK, PLUNGE, CAT_LEAP, CAT_STIR,
   DOOR_SLOT,
   DOOR_WALL,
   EGG,
@@ -267,7 +267,7 @@ export class Stage {
   private skin: pc.Entity[] = [];
   private gilded = false;
   /** Each keg: what goes with the bang, and its fuse, a length at a time, with the spark that runs along it. */
-  private brandies: Array<{ def: KegDef; plank: pc.Entity; keg: pc.Entity; way: Array<{ x: number; y: number }>; cord: pc.Entity[]; spark: pc.Entity; sparked: number }> = [];
+  private brandies: Array<{ def: KegDef; plank: pc.Entity; keg: pc.Entity; handle: pc.Entity; down: number; way: Array<{ x: number; y: number }>; cord: pc.Entity[]; spark: pc.Entity; sparked: number }> = [];
   /** Bales that are stuck to a wall, and have their treacle behind them. */
   private glued = new Map<number, pc.Entity[]>();
   /** The mice at each bale: pairs of eyes. */
@@ -1894,7 +1894,7 @@ export class Stage {
   }
 
   /**
-   * A keg of cherry brandy on a bracket under the plank it is there to shift; the tinderbox, on
+   * A keg of cherry brandy on a bracket under the plank it is there to shift; the blasting box, on
    * a gold pan of its own; and the fuse between them, which is drawn a length at a time so that
    * it can be seen to burn away.
    */
@@ -1915,18 +1915,36 @@ export class Stage {
       this.shape("cylinder", keg, [0, 0.4, 0], [0.5, 0.06, 0.5], m.oakDark);
       this.shape("box", keg, [(level.right - def.x) / 2, -0.43, -0.1], [level.right - def.x + 0.9, 0.09, 0.9], m.oakDark);
       this.shape("box", keg, [level.right - def.x - 0.06, -0.7, -0.1], [0.09, 0.5, 0.5], m.oakDark);
-      // The pan, on a bracket from the wall, with the tinderbox at the back of it.
-      this.tray(this.scene, [def.pan.x, def.pan.y, 0], def.pan.w, true);
-      this.shape("box", this.scene, [(level.right + def.pan.x) / 2, def.pan.y - 0.1, -0.5], [level.right - def.pan.x, 0.09, 0.1], m.oakDark, [0, 0, 0], true);
-      this.shape("box", this.scene, [level.right - 0.08, def.pan.y - 0.4, -0.5], [0.09, 0.6, 0.1], m.oakDark, [0, 0, 0], true);
-      this.shape("box", this.scene, [def.pan.x + def.pan.w / 2 - 0.3, def.pan.y + 0.16, -0.72], [0.42, 0.26, 0.24], m.iron, [0, 0, 0], true);
-      this.shape("box", this.scene, [def.pan.x + def.pan.w / 2 - 0.3, def.pan.y + 0.31, -0.72], [0.46, 0.05, 0.28], m.gold, [0, 0, 0], true);
-      // The fuse: from the tinderbox, down the wall, to the keg.
-      const way = [{ x: def.pan.x + def.pan.w / 2 - 0.3, y: def.pan.y + 0.1 }, ...def.fuse];
+      // The blasting box, on a bracket from the wall: a red box, bound with iron, with its
+      // terminals on top and what it is for painted on the front.
+      const top = def.pan.y - PLUNGE - 0.1;
+      const tall = 0.62;
+      const wide = 0.94;
+      const box = this.group("blaster", this.scene, [def.pan.x, top - tall / 2, 0]);
+      this.shape("box", box, [0, 0, 0], [wide, tall, 0.84], m.vermilion, [0, 0, 0], true);
+      for (const side of [-1, 1]) this.shape("box", box, [side * (wide / 2 - 0.05), 0, 0], [0.08, tall + 0.03, 0.88], m.iron, [0, 0, 0], true);
+      this.shape("box", box, [0, tall / 2, 0], [wide + 0.06, 0.07, 0.9], m.oakDark, [0, 0, 0], true);
+      this.shape("box", box, [0, -tall / 2, 0], [wide + 0.06, 0.07, 0.9], m.oakDark, [0, 0, 0], true);
+      this.shape("cylinder", box, [0, tall / 2 + 0.06, 0], [0.2, 0.12, 0.2], m.iron, [0, 0, 0], true);
+      for (const side of [-1, 1]) this.shape("cylinder", box, [side * 0.3, tall / 2 + 0.07, 0.28], [0.1, 0.12, 0.1], m.gold, [0, 0, 0], true);
+      this.shape("box", box, [0, 0, 0.43], [0.5, 0.36, 0.02], m.vellum, [0, 0, 0], true);
+      this.shape("sphere", box, [0, 0, 0.45], [0.3, 0.3, 0.03], m.fire, [0, 0, 0], true);
+      this.shape("box", box, [0, 0, 0.455], [0.36, 0.07, 0.02], m.ember, [0, 0, 45], true);
+      this.shape("box", box, [0, 0, 0.455], [0.36, 0.07, 0.02], m.ember, [0, 0, -45], true);
+      this.shape("box", this.scene, [(level.right + def.pan.x) / 2, top - tall - 0.08, -0.1], [level.right - def.pan.x + wide / 2 + 0.1, 0.09, 0.9], m.oakDark, [0, 0, 0], true);
+      this.shape("box", this.scene, [level.right - 0.3, top - tall - 0.34, -0.1], [0.09, 0.62, 0.5], m.oakDark, [0, 0, 38], true);
+      // Its handle is the gold pan: a bar on a rod, with a grip at each end, that a bale drives down.
+      const handle = this.group("plunger", this.scene, [def.pan.x, def.pan.y, 0]);
+      this.tray(handle, [0, 0, 0], def.pan.w);
+      this.shape("cylinder", handle, [0, -(PLUNGE + 0.5) / 2 - 0.05, 0], [0.11, PLUNGE + 0.5, 0.11], m.iron);
+      this.shape("cylinder", handle, [0, -0.1, 0], [0.24, 0.1, 0.24], m.iron);
+      for (const side of [-1, 1]) this.shape("cylinder", handle, [side * (def.pan.w / 2 + 0.05), -0.02, 0], [0.2, 0.22, 0.2], m.oakDark, [0, 0, 90]);
+      // The fuse: from the side of the box, down the wall, to the keg.
+      const way = [{ x: def.pan.x + wide / 2, y: def.fuse[0]!.y }, ...def.fuse];
       const cord = way.slice(1).map(() => this.shape("box", this.scene, [0, 0, 0], [0.1, FUSE_THICK, FUSE_THICK], m.char));
       const spark = this.shape("sphere", this.scene, [0, 0, FUSE_Z], [0.22, 0.22, 0.22], m.fire);
       spark.enabled = false;
-      const made = { def, plank, keg, way, cord, spark, sparked: 0 };
+      const made = { def, plank, keg, handle, down: 0, way, cord, spark, sparked: 0 };
       this.burn(made, -1);
       if (here) this.brandies.push(made);
     }
@@ -2479,6 +2497,10 @@ export class Stage {
       if (!keg) return;
       keg.plank.enabled = !state.gone;
       keg.keg.enabled = !state.gone;
+      // The handle goes down hard, and stays down.
+      const pushed = state.lit >= 0 || state.gone ? 1 : 0;
+      keg.down = pushed === 0 ? 0 : Math.min(1, keg.down + dt * 14);
+      keg.handle.setLocalPosition(keg.def.pan.x, keg.def.pan.y - PLUNGE * keg.down, 0);
       const at = this.burn(keg, state.gone ? FUSE : state.lit);
       const burning = state.lit >= 0 && !state.gone;
       keg.spark.enabled = burning;

@@ -276,11 +276,11 @@ export const STAIR: Array<[number, number]> = [[2, 0], [3, 2], [4, 4]];
 export const CUSHION = { x: 2, y: STILLROOM.treacles[0]!.y1 - 4.7 };
 
 /**
- * The fourteenth screen played properly: a bale on the tinderbox as he is let go, to have the
+ * The fourteenth screen played properly: a bale on the plunger as he is let go, to have the
  * plank off the way down; two bales stuck to the wall as stairs, each as soon as the treacle
  * has run over its tile; and after the bang, which would have them off again, the third stair
  * and one on the floor of the cupboard. `stairs` as numbers are times to throw each at; `tiles`
- * is another stair than the plan's; `fuse` is when the tinderbox has its bale, or never.
+ * is another stair than the plan's; `fuse` is when the plunger has its bale, or never.
  */
 export function stillroomPlan(options: { stairs?: Array<boolean | number>; cushion?: boolean | number; tiles?: Array<[number, number]>; fuse?: boolean | number } = {}): Move[] {
   const { stairs = [true, true, true], cushion = true, tiles = STAIR, fuse = true } = options;

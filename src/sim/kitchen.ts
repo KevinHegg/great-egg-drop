@@ -603,8 +603,9 @@ export interface TreacleDef {
 
 /**
  * A keg of cherry brandy under a plank, with a slow match to it. The plank is across the way he
- * has to go, and the keg is the only thing that will shift it. A bale on the gold pan strikes
- * the tinderbox there and is gone; the fuse burns from the pan to the keg in `FUSE` seconds,
+ * has to go, and the keg is the only thing that will shift it. The gold pan is the handle of a
+ * blasting box: a bale on it drives the plunger down `PLUNGE` and is gone; the fuse burns from
+ * the box to the keg in `FUSE` seconds,
  * where it can be watched; and the bang takes the plank and the keg with it. It also shakes
  * loose every bale stuck to a wall within `KEG_SHAKE` of it, throws every loose one, and has
  * him if he is within `KEG_BLAST`: cracked and thrown. So it is lit before what is near it is built.
@@ -622,6 +623,8 @@ export interface KegDef {
 /** How fast he goes up with a rocket that takes his shelf from under him. */
 export const ROCKET_TOSS = 7;
 export const FUSE = 3;
+/** How far a blasting box's handle is driven down by the bale that lands on it. */
+export const PLUNGE = 0.5;
 export const KEG_BLAST = 3.2;
 export const KEG_SHAKE = 4.8;
 export const KEG_SHOVE = 9;
@@ -2459,16 +2462,17 @@ const boardAt = (x: number): number => CUPBOARD.floor - 0.36 * (x - CUPBOARD.x0)
 const STILL_ROOST = 2.05;
 /**
  * The plank over the way down to the roost, which carries the cupboard's floor on to the wall;
- * the keg of cherry brandy on a bracket under it; and the tinderbox, on a bracket of its own
- * over the shelf of jars, with the fuse down the wall between them.
+ * the keg of cherry brandy on a bracket under it; and the blasting box, on a bracket of its own
+ * over the shelf of jars, with the fuse down the wall between them. The pan is the box's handle,
+ * and stands `PLUNGE` over where it ends up.
  */
 const KEG: KegDef = {
   x: 3.45,
   y: boardAt(3.45) - PLANK_THICK - 0.42,
   plank: { x0: CUPBOARD.end, y0: boardAt(CUPBOARD.end), x1: 4, y1: boardAt(4) },
-  pan: { x: 3.15, y: 26.1, w: 1.6 },
+  pan: { x: 3.15, y: 26.1 + PLUNGE, w: 1.6 },
   fuse: [
-    { x: 3.72, y: 25.9 },
+    { x: 3.72, y: 25.75 },
     { x: 3.72, y: boardAt(3.72) + 0.25 },
     { x: 3.5, y: boardAt(3.45) - PLANK_THICK - 0.05 },
   ],
@@ -2486,7 +2490,7 @@ const JAM = { x0: -3.9, x1: CUPBOARD.x0 - 0.3, y: 17.6, pan: 15.4 };
  * edge of the cupboard's shelf. The treacle runs down ahead of him, so the stair is laid from
  * the top. The cupboard's floor is as hard as any other, and a dead end: a plank lies over the
  * way down to the roost, and what shifts it is the keg of cherry brandy under it, lit from the
- * tinderbox on the wall. Its bang has the low stairs off the wall, so it is lit first and the
+ * blasting box on the wall. Its bang has the low stairs off the wall, so it is lit first and the
  * last stair is laid after. Six bales, and five are wanted.
  */
 const STILLROOM_HERE: LevelDef = {
@@ -3810,10 +3814,10 @@ export class Game {
       if (pan || Math.hypot(x - jam.rocket.x, y - jam.rocket.y) < 0.6) return { x: jam.pan.x, y: jam.pan.y + BALE_H / 2 + 0.03, turn: 0 };
     }
     for (const cask of this.powder) {
-      // A tap at a keg, or at its tinderbox, is a bale on the tinderbox's pan: until that is done once.
+      // A tap at a keg, or at its blasting box, is a bale on the box's handle: until that is done once.
       const def = cask.def;
       if (cask.litAt >= 0) continue;
-      const box = Math.abs(x - def.pan.x) < def.pan.w / 2 + 0.3 && y > def.pan.y - 0.5 && y < def.pan.y + 1.6;
+      const box = Math.abs(x - def.pan.x) < def.pan.w / 2 + 0.3 && y > def.pan.y - 1.2 && y < def.pan.y + 1.6;
       if (box || Math.hypot(x - def.x, y - def.y) < 0.9) return { x: def.pan.x, y: def.pan.y + BALE_H / 2 + 0.03, turn: 0 };
     }
     for (const treacle of level.treacles) {
@@ -4902,6 +4906,8 @@ export class Game {
         if (!bale) continue;
         this.scrap(bale);
         cask.litAt = this.time;
+        // The handle is down, and stays down: what lands on it after this lands that much lower.
+        cask.pan.setTranslationWrtParent({ x: def.pan.x, y: def.pan.y - 0.05 - PLUNGE, z: 0 });
         this.events.push({ type: "fuse", x: def.pan.x, y: def.pan.y });
         continue;
       }

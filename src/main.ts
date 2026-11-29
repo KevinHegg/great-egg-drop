@@ -210,7 +210,7 @@ const BRIEF: Record<string, [string, string]> = {
   granary: ["Learn the room: he knocks the light out.", " In the dark, mice eat a bale in five seconds"],
   breakfast: ["Toast pops three seconds after it goes in.", " A bale on the fan's gold pan is 2½ seconds of wind"],
   gunroom: ["A bale on the gold pan fires the cannon.", " Ball first: the crate has three more bales in it"],
-  stillroom: ["A bale on the tinderbox blows the plank off his way down.", " A bale sticks to a tile the treacle has run over"],
+  stillroom: ["A bale on the plunger blows the plank off his way down.", " A bale sticks to a tile the treacle has run over"],
   yard: ["Pots fall in three places, every four seconds.", " Let him go just after one hits the straw below him"],
 };
 
@@ -557,6 +557,7 @@ function narrate(event: GameEvent, current: Game): void {
       break;
     case "fuse":
       sound.straw();
+      sound.click();
       sound.fuse();
       toast("Fuse lit: three seconds");
       break;
@@ -1011,7 +1012,7 @@ function coach(current: Game): void {
   if (cask) {
     const stuck = current.bales.filter((bale) => bale.stuck);
     const low = stuck.some((bale) => Math.hypot(bale.x - cask.def.x, bale.y - cask.def.y) < KEG_SHAKE);
-    if (cask.lit < 0 && current.time > 0.2 && current.time < 3.4 && current.incoming.length === 0) hint("keg", "First: a bale on the tinderbox, top right. It lights the keg under the plank");
+    if (cask.lit < 0 && current.time > 0.2 && current.time < 3.4 && current.incoming.length === 0) hint("keg", "First: a bale on the plunger, top right. It sets off the keg under the plank");
     if (cask.lit >= 0 && !cask.gone && stuck.length >= 2 && !low) hint("bang", "Wait for the bang before the last stair: it shakes the low ones off the wall");
     if (cask.gone && !shook && stuck.length >= 2 && !low && egg.y > cask.def.plank.y0 + 2) hint("after", "Now the last stair, beside the cupboard, and a bale on the cupboard floor");
   }
@@ -1214,7 +1215,7 @@ function verdict(current: Game): { eyebrow: string; title: string; line: string 
       if (current.kegs.some((keg) => !keg.gone)) {
         return current.kegs[0]!.lit >= 0
           ? { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down with the fuse still burning, and the hook was quicker. It burns for three seconds: light it as he is let go." }
-          : { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down until the hook came. There is a keg of cherry brandy under it: a bale on the tinderbox, top right, lights the fuse. Do it first." };
+          : { eyebrow: "The Queen's hook", title: "Hooked", line: "He sat on the plank over the way down until the hook came. There is a keg of cherry brandy under it: a bale on the plunger, top right, lights the fuse. Do it first." };
       }
       if (current.cannons.some((gun) => gun.aboard)) {
         return current.cannons[0]!.ball

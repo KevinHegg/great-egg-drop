@@ -183,8 +183,9 @@ before he is off the stub. A bale thrown at a dry tile falls in the pan. The las
 him in at the cupboard, whose floor is as hard as any: a bale there too.
 
 And the cupboard is a dead end. A plank lies over the way down to the roost, with a keg of
-the Queen's cherry brandy under it. A bale on the tinderbox, on its gold pan high on the right
-wall, is gone in a spark; the fuse burns down the wall for three seconds, where it can be
+the Queen's cherry brandy under it. High on the right wall is a blasting box, of the kind a
+miner has (or a coyote): a red box with a handle to push down, and the handle is a gold pan.
+A bale on it drives the plunger home and is gone in a spark; the fuse burns down the wall for three seconds, where it can be
 watched; and the bang takes the plank and the keg. It also shakes off every bale stuck to the
 wall within reach of it, which is where the last stair goes, and throws any that is loose, the
 one in the cupboard included. So the keg is lit first, the top of the stair is laid while the
