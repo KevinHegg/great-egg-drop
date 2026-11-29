@@ -576,7 +576,8 @@ them in passing; they are kept as they were on purpose.
   thrown at any time will get through is that. What replaced it in the Updraught, the Trifle
   and the Flue: three throws in a chain, a part that is wanted once and then must be stopped
   (or that starts a clock when it is used), and a different way of losing him for each throw
-  left out. The Long Fall, the Crosswind and the Toast Rack are still two-bale rooms.
+  left out. Then the Long Fall (straw two deep under a long fall), the Crosswind (two gusts
+  up a hill) and the Toast Rack (toast, wind, toast, wind) were made again too.
 - **The dart gun tower** is the next theme the user named. Asked what a dart gun does, they
   chose two things: it shoots the egg along, and it pops things in his way. Not designed, not
   begun, and not to be built until they ask.
@@ -606,6 +607,13 @@ them in passing; they are kept as they were on purpose.
 - `tests/towers.test.ts` holds each tower room's intended throws: left alone he is lost, the
   throws get him home whole with straw to spare, each throw is needed, and each can be made
   `ROOM / 2` early or late. Put an answer's times in the middle of their windows, not at an edge.
+- Things learnt making them, which hold for any room of this tower: straw bursts under him
+  at a jolt of 7 (`BURST`), which a fall of about nine metres on to a flat or nearly flat bale
+  gives, and toast is straw (so break a long fall into a toaster with a straw shelf). On a
+  slope of 0.5 a lid only turns his fall into speed. Straw up a wall is sticky and takes most
+  of his speed. A second bale on a clockwork fan's pan waits on the first and winds when it
+  is used up. A fan blows him up a hill of 0.9; a mat ignores wind. A clockwork fan's gold pan
+  is a floor: keep it out of the way he comes down.
 - Rolling is sluggish under low gravity: slopes of 0.5, not the kitchen's 0.36, and rooms that
   lean on falling, wind and throws, not on long floors.
 
@@ -626,7 +634,9 @@ them in passing; they are kept as they were on purpose.
 - Draw rooms in section with his path through them: `npx tsx scripts/rooms.ts all|run [key ...]`
   writes `rooms.html` (not kept in git)
 - Referee a room: `npx tsx scripts/referee.ts larder mill` or `tower=windy [key ...]`; trace a
-  tower room: `npx tsx scripts/trace.ts windy low-wind [every=0.5] [time:x,y ...]`
+  tower room: `npx tsx scripts/trace.ts windy low-wind [every=0.5] [bales=1] [time:x,y ...]`;
+  look for a cheap way through one: `npx tsx scripts/cheap.ts windy low-wind`; measure a
+  throw's window: `npx tsx scripts/windows.ts` (its header says how)
 - Trace a run event by event: `npx tsx scripts/kitchen.ts [room=scullery|mill|buttery|cistern|servery|cellar|bakehouse|pastry|pantry|granary|breakfast|gunroom|stillroom|yard] [wait=seconds] [time:x,y ...]`
   (heights as if the room stood where the Larder does; `wait=` runs the yard's sky before he is let go)
 - In a browser console, `__egg.step(seconds, { x, y })` drives the game where frames do not

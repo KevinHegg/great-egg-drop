@@ -27,7 +27,8 @@ while (!game.over && game.time < 40) {
   for (const event of game.drain()) console.log(game.time.toFixed(2).padStart(6), say(event));
   if (game.time >= next) {
     const egg = game.egg;
-    console.log(game.time.toFixed(2).padStart(6), `  egg ${egg.x.toFixed(2)}, ${(egg.y + down).toFixed(2)}  v ${egg.vx.toFixed(2)}, ${egg.vy.toFixed(2)}`);
+    const straw = rest.includes("bales=1") ? "  bales " + game.bales.map((bale) => `${bale.x.toFixed(2)},${(bale.y + down).toFixed(2)}`).join(" ") : "";
+    console.log(game.time.toFixed(2).padStart(6), `  egg ${egg.x.toFixed(2)}, ${(egg.y + down).toFixed(2)}  v ${egg.vx.toFixed(2)}, ${egg.vy.toFixed(2)}${straw}`);
     next += every;
   }
 }

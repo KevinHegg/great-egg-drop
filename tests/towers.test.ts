@@ -11,12 +11,14 @@ before(async () => {
 /** The intended way through each room of the Windy Tower: throws as `[seconds, x, y]`, with heights as if the room stood at the top. */
 const ANSWERS: Record<string, Array<[number, number, number]>> = {
   "low-fall": [
-    [1.5, 3.2, 21.7],
-    [5, 0.6, 17.3],
+    [0.5, 1.3, 17],
+    [1.5, 1.3, 17.8],
+    [2, -0.7, 16.4],
   ],
   "low-wind": [
     [1, 3, 27],
-    [4.9, 3.1, 19.5],
+    [7.5, 3, 14.6],
+    [9, 3, 14.6],
   ],
   "low-up": [
     [0.3, 3, 19],
@@ -29,8 +31,10 @@ const ANSWERS: Record<string, Array<[number, number, number]>> = {
     [12.3, -3.15, 26.3],
   ],
   "low-toast": [
-    [2.5, 0.4, 15.5],
-    [6.5, -3.1, 26],
+    [3, -0.75, 15.5],
+    [6.5, -3.2, 24.3],
+    [10.6, 1.37, 18.5],
+    [14.8, -3.2, 29.9],
   ],
   "low-jelly": [
     [2, -3.1, 25.5],

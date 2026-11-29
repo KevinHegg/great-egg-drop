@@ -288,18 +288,30 @@ kitchen, and now it is stronger than the fall.
   mouth pins him there, and then the hook is as quick as anywhere.
 - Toast goes eleven metres up, and a jelly's throw is a long slow arc.
 
-Its rooms, in order: the Long Fall (straw where he drifts to, and the gap), the Crosswind
-(one fan to stop and one to wind), the Toast Rack (up, and over a wall), the Updraught, the
-Trifle, the Flue and the Empress's Landing (toast, wind and a jelly at once). After "too
-simple and boring" three of them were made again as chains of three throws, where each wrong
-move loses him for a reason of its own:
+Its rooms, in order: the Long Fall, the Crosswind, the Updraught, the Toast Rack, the Trifle,
+the Flue and the Empress's Landing (toast, wind and a jelly at once). After "too simple and
+boring" six of them were made again, as chains of three or four throws where each wrong move
+loses him for a reason of its own:
 
+- **The Long Fall.** He drifts down the height of the room into a gap over a pan. A bale in
+  a gap is a bridge, but straw bursts under a fall that long: the gap wants two bales, one on
+  the other, and the top one bursts. The gap after it he only rolls to, and one will do. No
+  timing: it is the tower's first room, and the law it teaches is used again in the Toast Rack.
+- **The Crosswind.** The top fan blows him into a pan, and wants stopping. Then he wallows
+  to the foot of a hill with the roost at the top, and the clockwork fan blows him up it: one
+  bale of wind gets him most of the way and he rolls down again, a second as the first runs
+  out gets him over. (A second bale thrown early waits on the first, and winds when it is used.)
 - **The Updraught.** The hatch is over a pan, and the fan at the top of the wall blows him
   clear of it and on to a wind tower: so that fan is wanted, once. The second time he comes up
   into it, it blows him off the tower and down the wall into another pan: a bale in its mouth
   after he has dropped past it. The low fan blows him off the bottom of his bounce into the
   corner, and wants a bale first of all. Then the tower holds him: a bale in the hole is a lid
   on it, and the floor rolls him home.
+- **The Toast Rack.** Toast, wind, toast, wind. The roost is on a shelf thirteen yards up.
+  Straw under the hatch breaks his fall (toast bursts under a long one) and tips him into a
+  toaster; the low fan, wound while he is up, blows him to the far wall, and he comes down in
+  straw that tips him into a second toaster three yards higher; toast from that one reaches
+  the shelf, where the high fan is. Four throws, each with two seconds or more.
 - **The Trifle.** A jelly throws him at a pan. A clockwork fan, wound as he comes down, blows
   him over it to a second jelly against the far wall, which would throw him back: a bale sets
   that one, and a third catches him on the tray below.
@@ -309,7 +321,7 @@ move loses him for a reason of its own:
   only throws him straight up and back down: the fan at the top of the wall, wound while he is
   up, blows him over.
 
-The Long Fall, the Crosswind and the Toast Rack are still two-bale rooms. A tower keeps its
+Only the Empress's Landing is as it was first made. A tower keeps its
 own stars (`eggscape:tower:<key>:v1`), and each of its rooms brings its own words
 (`LevelDef.words`).
 
@@ -325,8 +337,8 @@ searches the orders and times of throwing them, and says whether the room can be
 with how few bales, and how wide the moment for each throw is. A throw that works only at one
 instant is reported as a fluke, not an answer. It found the Larder's and the Mill's intended
 four throws and the Pantry's two with no script at all; it got through the Scullery only by a
-fluke, so a room it cannot pass is not proved impossible. Six of the Windy Tower's seven rooms
-were passed by it before they were kept, and it is the reason three were made more than once:
+fluke, so a room it cannot pass is not proved impossible. It is the reason three of the Windy
+Tower's rooms were made more than once:
 in the first Flue it found a way through with a wall fan and no lid; in the second Updraught,
 with one bale in a clockwork fan in the first three seconds; in the third, with the top fan
 stopped at once, a fall of fourteen metres and a strip of straw sixteen centimetres wide. What
