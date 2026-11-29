@@ -241,6 +241,8 @@ export interface PitDef {
   pan: number;
   /** The pan hangs on a bracket just under the hole, not on a stove on the floor. */
   hung: boolean;
+  /** A loose bale that falls in this one burns up, and is gone. The kitchen's pans do not: a tower's may. */
+  burns?: boolean;
 }
 
 /**
@@ -773,6 +775,12 @@ export interface LevelDef {
    * glove's punch) is as strong as ever, and so goes a great deal further.
    */
   gravity?: number;
+  /**
+   * How much longer the hook waits in this room than the house's slowness alone would make it.
+   * A tower whose clock runs fast asks for as much again, so that the hook is no quicker by the
+   * player's watch than it was.
+   */
+  patience?: number;
   /**
    * What is said about the room, where the room says it for itself: the line it opens with,
    * what the map calls it and which sign it has there, and what the card says when he is fried,
@@ -2894,6 +2902,7 @@ export type GameEvent =
   | { type: "thunk"; let: boolean; x: number; y: number }
   | { type: "balloon"; bale: boolean; x: number; y: number }
   | { type: "clout"; id: number; x: number; y: number }
+  | { type: "scorch"; id: number; x: number; y: number }
   | { type: "crate"; bales: number; by: "ball" | "egg"; x: number; y: number }
   | { type: "tip"; pours: "lime" | "gold"; x: number; y: number }
   | { type: "mend"; cracks: number; x: number; y: number }
@@ -3174,6 +3183,8 @@ export class Game {
   /** How hard things fall here; and how much longer everything takes for it, the hook's patience included. */
   private readonly g: number;
   private readonly slow: number;
+  /** How much longer the hook waits here than in the kitchen: the slowness of the house, and what the house's own clock asks. */
+  private readonly forbear: number;
 
   constructor(level: LevelDef = LARDER, carry: Carry | null = null) {
     this.level = level;
@@ -3185,6 +3196,7 @@ export class Game {
     }
     this.g = G * (level.gravity ?? 1);
     this.slow = 1 / Math.sqrt(level.gravity ?? 1);
+    this.forbear = this.slow * (level.patience ?? 1);
     this.world = new RAPIER.World({ x: 0, y: -this.g, z: 0 });
     this.world.timestep = STEP;
 
@@ -3900,8 +3912,8 @@ export class Game {
   get hook(): number {
     if (this.phase === "caught") return 1;
     if (this.phase !== "run") return 0;
-    const patience = (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.slow;
-    const warn = (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow;
+    const patience = (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.forbear;
+    const warn = (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.forbear;
     return Math.max(0, Math.min(1, Math.max((this.idle - warn) / (patience - warn), this.snared / CAGE)));
   }
 
@@ -5554,6 +5566,18 @@ export class Game {
     const v = this.eggBody.linvel();
     const level = this.level;
 
+    // A loose bale that falls in a pan that burns them is gone, in smoke.
+    for (const pit of level.pits) {
+      if (!pit.burns) continue;
+      for (const bale of [...this.live]) {
+        if (!bale.body.isDynamic() || bale.held || bale.tank) continue;
+        const at = bale.body.translation();
+        if (Math.abs(at.x - pit.x) > pit.w / 2 + 0.25 || at.y > pit.y - 0.2 || at.y < pit.pan - 0.4) continue;
+        this.events.push({ type: "scorch", id: bale.id, x: pit.x, y: pit.pan });
+        this.scrap(bale);
+      }
+    }
+
     for (const pit of level.pits) {
       // Once he is down the hole he is in the pan: there is nowhere else the flue goes.
       // Under a pan that hangs in the air he is only passing by.
@@ -5616,8 +5640,17 @@ export class Game {
       this.mills.some((mill) => mill.jam !== null && Math.hypot(p.x - mill.def.x, p.y - mill.def.y) < mill.def.r) ||
       this.hoists.some((hoist) => hoist.aboard) ||
       this.guns.some((gun) => this.bored(gun)) ||
-      // In front of a dart gun he is waiting to be shot.
-      this.darters.some((gun) => Math.hypot(p.x - gun.def.x - gun.u.x * 0.5, p.y - gun.def.y - gun.u.y * 0.5) < 1) ||
+      // In front of a dart gun he is waiting to be shot: anywhere along its line, however far off the gun is.
+      this.darters.some((gun) => {
+        const along = (p.x - gun.def.x) * gun.u.x + (p.y - gun.def.y) * gun.u.y;
+        return along > -0.5 && Math.abs((p.x - gun.def.x) * gun.u.y - (p.y - gun.def.y) * gun.u.x) < 0.9;
+      }) ||
+      // On a bale that was lying in the room he is waiting for it to be shot out from under him.
+      this.live.some((bale) => {
+        if (!this.lying.has(bale.id)) return false;
+        const at = bale.body.translation();
+        return Math.abs(p.x - at.x) < BALE_W / 2 + 0.3 && p.y > at.y && p.y < at.y + 1.3;
+      }) ||
       // And sat on a balloon he is waiting for it to be popped.
       this.bladders.some((balloon) => balloon.collider !== null && Math.hypot(p.x - balloon.def.x, p.y - balloon.def.y) < balloon.def.r + 0.6) ||
       this.casks.some((cask) => p.x > cask.def.bucket.x0 && p.x < cask.def.bucket.x1 && p.y > cask.def.bucket.y0 && p.y < cask.def.bucket.y1);
@@ -5633,11 +5666,11 @@ export class Game {
     if (!still) this.anchor = { x: p.x, y: p.y };
     this.idle = still ? this.idle + STEP : 0;
     if (!still) this.warned = false;
-    if (this.idle >= (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.slow && !this.warned) {
+    if (this.idle >= (this.aloft ? HOVER_WARN : this.waiting ? SEAT_WARN : IDLE_WARN) * this.forbear && !this.warned) {
       this.warned = true;
       this.events.push({ type: "warn" });
     }
-    if (this.idle >= (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.slow) {
+    if (this.idle >= (this.aloft ? HOVER_IDLE : this.waiting ? SEAT_IDLE : IDLE) * this.forbear) {
       this.phase = "caught";
       this.events.push({ type: "caught" });
     }

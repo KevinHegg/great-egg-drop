@@ -31,6 +31,8 @@ export interface Tower {
 /** How hard things fall in the trial tower: a third as hard as in the kitchen, and a little over. */
 export const LOW = 0.35;
 const g = G * LOW;
+/** How much faster than the kitchen's the Windy Tower's clock runs. The hook is given that much longer, so that it is no quicker for it. */
+const WINDY_PACE = 1.25;
 
 /** A throw that gets from one place to another in so many seconds, where things fall this hard. */
 function lob(from: { x: number; y: number }, to: { x: number; y: number }, time: number): { x: number; y: number } {
@@ -79,6 +81,7 @@ function room(parts: Parts): LevelDef {
     cages: [],
     sockets: [],
     gravity: LOW,
+    patience: WINDY_PACE,
     ...parts,
     blocks: [...WALLS, ...parts.blocks],
   };
@@ -563,7 +566,7 @@ const WINDY: Tower = {
   levels: [LONG_FALL, CROSSWIND, UPDRAUGHT_ROOM, TOAST_RACK, TRIFLE, FLUE, LANDING_ROOM].map((level, index) => lowered(level, STOREY * index)),
   run: { eggs: 7, stock: 16 },
   // A quarter faster: a fall takes 1.35 times what it would in the kitchen, where it took 1.7.
-  pace: 1.25,
+  pace: WINDY_PACE,
 };
 
 /** By the name on the address: `rocket` is what this one was called while it was the Slow Tower. */
@@ -571,7 +574,7 @@ const WINDY: Tower = {
 
 /** A room of the Dart Gun Tower: things fall here as they do in the kitchen. */
 function nursery(parts: Parts): LevelDef {
-  const { gravity: _slow, ...rest } = room(parts);
+  const { gravity: _slow, patience: _long, ...rest } = room(parts);
   return rest;
 }
 
@@ -846,22 +849,39 @@ const AFTER_ROOM = nursery({
 // ---------------------------------------------------------------- 5. The High Chair
 
 /** The chimney under the hatch, and the balloon that is stuck in the mouth of it. */
-const CHAIR = { half: 0.55, thick: 0.2, top: 28.5, seat: 24.5 };
+const CHAIR = { half: 0.55, thick: 0.2, top: 28.5, seat: 24.6 };
 /**
- * The chair itself: a stone cup on a tall post, right under the chimney, with a bale lying
- * across the rims of it. The bale is what he comes down on, and it is near enough under him
- * not to burst. The cup is stone: without the bale it is a crack.
+ * The chair itself: a stone cup on a bracket in the middle of the room, right under the
+ * chimney, with a bale lying across the rims of it. The bale is what he comes down on. The cup
+ * is stone: without the bale it is a crack.
  */
-const TRAY = { half: 0.6, wall: 0.2, floor: 22.5, rim: 22.7 };
+const TRAY = { half: 0.6, wall: 0.2, floor: 20.4, rim: 20.6 };
 const TRAY_LID = { x: 0, y: TRAY.rim + BALE_H / 2 };
 /** The line of the two guns that face each other across the cup: through the bale, and over the rims by more than a dart with him on it is wide. */
 const TRAY_LINE = TRAY.rim + 0.4;
-/** The gun that fires through the balloon; and the two that point at the cup, one from each side. */
-const SEAT_GUN = { x: -2.6, y: CHAIR.seat, aim: 0, pan: { x: -3.2, y: 26.2, w: 1.2 } };
-const HOME_GUN = { x: 2.6, y: TRAY_LINE, aim: Math.PI, pan: { x: 3.2, y: TRAY_LINE + 1.6, w: 1.2 } };
-const WRONG_GUN = { x: -2.6, y: TRAY_LINE, aim: 0, pan: { x: -3.2, y: TRAY_LINE - 4.4, w: 1.2 } };
-/** The roost, on a shelf under the left-hand gun: wide enough for a bale to lie in it, which is the trouble. */
-const CHAIR_PERCH = { x1: -1.9, y: TRAY_LINE - 1.6 };
+/** The gun that fires through the balloon. */
+const SEAT_GUN = { x: -2.6, y: CHAIR.seat, aim: 0, pan: { x: -3.2, y: CHAIR.seat + 1.7, w: 1.2 } };
+/**
+ * The stand the left-hand gun lies in. It is what the right-hand gun's dart stops at, and what
+ * a bale shot that way stops at: both come down from it on the straw in front of the bottom gun.
+ */
+const STAND = { x0: -2.5, x1: -2.2 };
+/** The two that point at the cup. The left one's is the way to the frying pan; the right one's is the way down. */
+const PAN_GUN = { x: STAND.x1 + 0.15, y: TRAY_LINE, aim: 0, pan: { x: -3.2, y: TRAY_LINE + 1.6, w: 1.2 } };
+const DOWN_GUN = { x: 2.6, y: TRAY_LINE, aim: Math.PI, pan: { x: 3.2, y: TRAY_LINE + 1.6, w: 1.2 } };
+/**
+ * The straw at the bottom of the left wall, where he comes down: a feather bed that falls to
+ * the right, and stops over a pan. And the gun at the back of it, which fires along the floor
+ * to the roost: he is in front of it for as long as he is on the bed.
+ */
+const CHAIR_BED = { x0: -2.6, x1: 0.2, top: 15.85, fall: 0.35 };
+const chairBedAt = (x: number): number => CHAIR_BED.top - (CHAIR_BED.fall * (x - CHAIR_BED.x0)) / (CHAIR_BED.x1 - CHAIR_BED.x0);
+const FLOOR_GUN = { x: CHAIR_BED.x0, y: CHAIR_BED.top + 0.55, aim: 0, pan: { x: -3.2, y: CHAIR_BED.top + 2.15, w: 1.2 } };
+/** The pan the bed stops over, between it and the roost. */
+const BED_PAN = { x: 0.95, y: 15.3, w: 1.2, pan: 14.6 };
+/** The frying pan on the right wall, over the roost: what is shot to the right ends in it, bale or egg. */
+const CHAIR_PAN = { x: 3.2, y: 19.4, w: 1.7, pan: 18.6 };
+const CHAIR_ROOST = roost(1, 2.1);
 /**
  * A side of the chimney, with a hole in it at the height of the balloon. It comes down to just
  * over the bale, so that he is held upright on it; and stops there, so that the bale can go
@@ -872,55 +892,78 @@ const flue = (x0: number): Block[] => [box(x0, CHAIR_FOOT, x0 + CHAIR.thick, CHA
 
 /**
  * The fifth room: a dart pops what he is sitting on, and a dart with nobody on it knocks a
- * loose bale flying. He comes down the chimney onto a balloon that is stuck in it. The top
- * gun's dart pops it and he lands on the bale that lies across the cup. He is too high there
- * for either of the two guns that point at the cup: the bale is in their line, and he is not.
- * So the bale has to be shot out from under him, and which gun does it is the room. From the
- * left it goes off to the right and down to the pan, where it does no harm. From the right it
- * goes into the roost and lies there, and he can only be put down on top of it. Then the
- * right-hand gun takes him home.
+ * loose bale flying. It is the whole height of the room. He comes down the chimney onto a
+ * balloon that is stuck in it; the top gun's dart pops it, and he lands on the bale that lies
+ * across the cup. He is too high there for either of the two guns that point at the cup: the
+ * bale is in their line, and he is not. So the bale has to be shot out from under him, and
+ * which gun does it is the room.
  *
- * The user, of the room as it was (pop him, then fire the right-hand gun): "too easy ...
+ * From the left it goes off to the right wall and down into the frying pan, and burns: no
+ * harm. From the right it stops at the left-hand gun's stand and comes down on the straw at
+ * the bottom, in front of the last gun, which is where he has to be put: it is in his way.
+ * Then the right-hand gun takes him to the stand and lets him go; he comes down on that
+ * straw; and the gun at the bottom takes him along the floor, under the frying pan, to the
+ * roost. Four bales, and the two in the middle are the ones to think about: the gun that
+ * clears the bale away is the one that would fry him, and the gun that takes him down is the
+ * one that would put the bale in his way.
+ *
+ * The user, of the room as it first was (pop him, then fire the right-hand gun): "too easy ...
  * raise the column that holds the hay bale ... so that you have to shoot that bale off after
  * the egg lands and if you shoot it from the right pop gun, it blocks the way for the egg to
- * go to the hen's nest; if you shoot it the other way ... it goes into the frying pan".
+ * go to the hen's nest; if you shoot it the other way ... it goes into the frying pan and just
+ * burns, which is fine". And of the room built from that, with all of it in the top half and
+ * three throws: "the bottom half is completely empty. Let's lower things and maybe rethink it
+ * a little bit. It's still pretty easy."
  */
 const CHAIR_ROOM = nursery({
   key: "toy-chair",
   name: "The High Chair",
   start: { x: 0, y: 30.2 },
   shove: 0,
-  bales: 4,
+  bales: 5,
   spare: 1,
   blocks: [
     ...flue(-CHAIR.half - CHAIR.thick),
     ...flue(CHAIR.half),
-    box(-0.3, FLOOR, 0.3, TRAY.floor - 0.3, "wood"),
+    // The cup, on its bracket.
+    box(-0.2, TRAY.floor - 1, 0.2, TRAY.floor - 0.3, "iron"),
     box(-TRAY.half - TRAY.wall, TRAY.floor - 0.3, TRAY.half + TRAY.wall, TRAY.floor, "stone"),
     box(-TRAY.half - TRAY.wall, TRAY.floor, -TRAY.half, TRAY.rim, "stone"),
     box(TRAY.half, TRAY.floor, TRAY.half + TRAY.wall, TRAY.rim, "stone"),
-    box(-4, CHAIR_PERCH.y - 0.7, CHAIR_PERCH.x1, CHAIR_PERCH.y - 0.5, "wood"),
-    box(-4, CHAIR_PERCH.y - 0.5, CHAIR_PERCH.x1, CHAIR_PERCH.y, "nest", true),
-    box(CHAIR_PERCH.x1 - 0.3, CHAIR_PERCH.y, CHAIR_PERCH.x1, CHAIR_PERCH.y + 0.4, "nest", true),
+    // The stand, which the left-hand gun lies in.
+    box(STAND.x0, TRAY_LINE - 0.65, STAND.x1, TRAY_LINE + 0.65, "wood"),
+    // The straw at the bottom, on its chest; and the block the last gun lies on, at the back of it.
+    box(-4, FLOOR, CHAIR_BED.x1, chairBedAt(CHAIR_BED.x1) - 0.4, "wood"),
+    box(-4, chairBedAt(CHAIR_BED.x1) - 0.4, CHAIR_BED.x0, CHAIR_BED.top + 0.25, "wood"),
+    slab(CHAIR_BED.x0, CHAIR_BED.top, CHAIR_BED.x1, chairBedAt(CHAIR_BED.x1), 0.4, "bed", true),
+    ...CHAIR_ROOST.blocks,
   ],
-  darts: [SEAT_GUN, HOME_GUN, WRONG_GUN],
+  mats: [{ x0: CHAIR_BED.x0, y0: CHAIR_BED.top, x1: CHAIR_BED.x1, y1: chairBedAt(CHAIR_BED.x1), crawl: 0.45 }],
+  darts: [SEAT_GUN, PAN_GUN, DOWN_GUN, FLOOR_GUN],
   laid: [TRAY_LID],
   balloons: [
     { x: 0, y: CHAIR.seat, r: 0.5 },
-    { x: 1.9, y: 27, r: 0.4 },
-    { x: -1.7, y: 26.6, r: 0.4 },
-    { x: -1.6, y: 17.6, r: 0.36 },
+    // For the look of the thing: one the top gun's dart goes on to, and two that he goes through on his way along the floor.
+    { x: 2.4, y: CHAIR.seat + 0.15, r: 0.42 },
+    { x: 1.9, y: 27.2, r: 0.4 },
+    { x: -1.9, y: 28, r: 0.36 },
+    { x: 0.9, y: FLOOR_GUN.y + 0.55, r: 0.4 },
+    { x: 1.9, y: FLOOR_GUN.y + 0.45, r: 0.36 },
   ],
-  pits: [{ x: 3.3, y: 15.9, w: 1.1, pan: 14.9, hung: true }],
-  sockets: [SEAT_GUN, HOME_GUN, WRONG_GUN].map((gun) => ({ x: gun.pan.x, y0: gun.pan.y - 0.6, y1: gun.pan.y + 1.2, reach: 1, seat: { y: gun.pan.y + BALE_H / 2 + 0.03, turn: 0 } })),
-  nest: { x0: -3.95, x1: CHAIR_PERCH.x1 - 0.3, y0: CHAIR_PERCH.y + 0.2, y1: CHAIR_PERCH.y + 0.85 },
+  pits: [
+    { x: CHAIR_PAN.x, y: CHAIR_PAN.y, w: CHAIR_PAN.w, pan: CHAIR_PAN.pan, hung: true, burns: true },
+    { x: BED_PAN.x, y: BED_PAN.y, w: BED_PAN.w, pan: BED_PAN.pan, hung: true, burns: true },
+  ],
+  sockets: [SEAT_GUN, PAN_GUN, DOWN_GUN, FLOOR_GUN].map((gun) => ({ x: gun.pan.x, y0: gun.pan.y - 0.6, y1: gun.pan.y + 1.2, reach: 1, seat: { y: gun.pan.y + BALE_H / 2 + 0.03, turn: 0 } })),
+  // The nest stops short of the top of a bale that is lying in it: put down on one, he is not home.
+  nest: { ...CHAIR_ROOST.nest, y1: FLOOR + 1.35 },
   words: {
-    opening: "He will land on the bale. The two guns below are aimed at the bale, not at him",
+    opening: "He lands on a bale. Shoot it out from under him, and mind where it comes down",
     map: "A bale to be shot out from under him",
     sign: "balloon",
-    fried: "That gun took him the wrong way. Look where each of the two is pointing, and what is at the far end.",
+    fried: "That gun took him to the frying pan. It is the one to clear the bale away with. The other one takes him down.",
     broken: "He came down hard on something that was not straw.",
-    caught: "The hook does not wait. If the bale went into the roost, it was shot from the wrong side: from the left it goes to the pan. And until it is gone, neither gun can reach him.",
+    caught: "The hook came for him. If the bale is lying in his way, it was shot from the wrong side: from the left it goes to the frying pan, and burns.",
   },
 });
 

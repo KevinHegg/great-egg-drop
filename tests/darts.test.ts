@@ -28,11 +28,12 @@ const ANSWERS: Record<string, Array<[number, number, number]>> = {
   ],
   // The top gun, once, as he comes to the end of the straw.
   "toy-after": [[4.5, 3.2, 25.7]],
-  // The gun through the balloon; the left-hand gun, to knock the bale out from under him; and the right-hand one, home.
+  // The gun through the balloon; the left-hand gun, to knock the bale out from under him; the right-hand one, down; and the one at the bottom, home.
   "toy-chair": [
     [2.5, -3.2, 26.6],
-    [5.5, -3.2, 19.1],
-    [8, 3.2, 25.1],
+    [5.5, -3.2, 23],
+    [8.5, 3.2, 23],
+    [11.5, -3.2, 18.4],
   ],
   // The bracket, the top gun, and the gun beside the cup.
   "toy-party": [
@@ -102,8 +103,10 @@ test("in the High Chair the hook waits while he is on the balloon, and he lands 
   assert.equal(sat.phase, "caught");
   assert.equal(sat.cracks, 0);
   assert.equal(count(sat.did, "burst"), 0, "the bale under him is not burst");
-  // Nor is it if the balloon is popped before he has got to it, and he comes down the whole chimney on to the bale.
-  const fast = play(level, [{ at: 0.1, x: -3.2, y: 26.6 - down, what: "bale" }, { at: 4, x: 3.2, y: 25.1 - down, what: "bale" }], true);
+  // The hook is as slow to come to a bale that was lying in the room as it is to a seat: the user, "it's too fast".
+  assert.ok(sat.time > 4.2 + 8, `on the bale the hook took until ${sat.time.toFixed(1)} s`);
+  // Nor is the bale burst if the balloon is popped before he has got to it, and he comes down the whole chimney on to it.
+  const fast = play(level, [{ at: 0.1, x: -3.2, y: 26.6 - down, what: "bale" }, { at: 4, x: 3.2, y: 23 - down, what: "bale" }], true);
   assert.equal(count(fast.did, "burst"), 0);
   assert.notEqual(fast.phase, "home", "so there is no way round the bale");
 });
@@ -111,19 +114,29 @@ test("in the High Chair the hook waits while he is on the balloon, and he lands 
 test("in the High Chair a dart with nobody on it knocks the bale away, and which gun does it is the room", () => {
   const { level, down } = room("toy-chair");
   const top: Tap = { at: 2.5, x: -3.2, y: 26.6 - down, what: "bale" };
-  const left = (at: number): Tap => ({ at, x: -3.2, y: 19.1 - down, what: "bale" });
-  const right = (at: number): Tap => ({ at, x: 3.2, y: 25.1 - down, what: "bale" });
-  // From the right the bale goes into the roost, and all the right-hand gun can do after that is put him down on top of it.
-  const lid = play(level, [top, right(5.5), right(8)], true);
-  assert.equal(count(lid.did, "clout"), 1);
-  assert.equal(lid.phase, "caught");
-  // From the left it goes the other way; and then the left-hand gun again is the pan.
-  const pan = play(level, [top, left(5.5), left(8)], true);
+  const left = (at: number): Tap => ({ at, x: -3.2, y: 23 - down, what: "bale" });
+  const right = (at: number): Tap => ({ at, x: 3.2, y: 23 - down, what: "bale" });
+  const floor = (at: number): Tap => ({ at, x: -3.2, y: 18.4 - down, what: "bale" });
+  // From the left the bale goes to the frying pan on the far wall, and burns.
+  const home = play(level, taps("toy-chair", down), true);
+  assert.equal(count(home.did, "clout"), 1);
+  assert.equal(count(home.did, "scorch"), 1, "the bale burns in the pan");
+  // From the right it jams between the cup and the left-hand gun's stand, across the line of the dart that takes him down: and nothing shifts it.
+  const jam = play(level, [top, right(5.5), right(8.5), floor(11.5)], true);
+  assert.equal(count(jam.did, "clout"), 1);
+  assert.equal(count(jam.did, "scorch"), 0);
+  assert.equal(jam.phase, "caught");
+  assert.equal(play(level, [top, right(5.5), left(8.5), right(11.5), floor(14.5)], true).phase, "caught", "the left-hand gun does not clear it either");
+  // The gun that clears the bale away is the pan, with him in the cup.
+  const pan = play(level, [top, left(5.5), left(8.5)], true);
   assert.equal(pan.phase, "fried");
-  // Knocked away before he has come down on it, there is nothing between him and the stone: home, but not whole.
-  const early = play(level, [left(1), { ...top, at: 3 }, right(7)], true);
-  assert.equal(early.phase, "home");
-  assert.equal(early.cracks, 1);
+  // Knocked away before he has come down on it, there is nothing between him and the stone.
+  const early = play(level, [left(0.5), { ...top, at: 3 }, right(6.5), floor(9.5)], true);
+  assert.equal(early.phase, "broken");
+  // Put down on the bed at the bottom he is on his way to the pan it stops over: the last gun has to be fired while he is still on it.
+  const late = play(level, [top, left(5.5), right(8.5)], true);
+  assert.equal(late.phase, "fried");
+  assert.ok(late.time > 10.5 + 3.5, `he is on the bed until ${late.time.toFixed(1)} s`);
   // And a dart with him on it does not knock a bale anywhere: it stops at it, as it always did.
   const stop = room("toy-pop");
   const stopped = play(stop.level, taps("toy-pop", stop.down), true);

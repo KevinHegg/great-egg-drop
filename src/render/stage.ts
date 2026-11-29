@@ -43,6 +43,8 @@ const BACK = -1.25;
 const SHOW_W = 9.3;
 const SHOW_H = 19.5;
 const FOV = 24;
+/** How much further back than he is followed from a tower's room may be played, to get all of it on the screen. */
+const WHOLE_BACK = 1.4;
 const RAD = 180 / Math.PI;
 /** A dart gun stands forward of the straw it is set in, so that it is seen. */
 const POPGUN_Z = 0.85;
@@ -185,6 +187,12 @@ export class Stage {
   private surveyed: number | null = null;
   /** How far back the camera stands now: it is walked back to show the whole room, and in again to follow him. */
   private back = 0;
+  /**
+   * In a tower the room is seen whole while it is played, where the screen will take it: what
+   * matters there is as likely to be at the bottom of the room as under him. The user, twice:
+   * "we don't get to see the bottom part until a lot of the action's already taken place".
+   */
+  whole = false;
   /** The water wheels of the room being played, and how far open each sluice is drawn. */
   private mills: Array<{ def: WheelDef; wheel: pc.Entity; lever: pc.Entity; gate: pc.Entity; gateY: number; stream: pc.Entity; reach: number; fall: pc.Entity; k: number; drip: number; wedge: Wedge | null }> = [];
   /** The revolving doors of the room being played: the leaves, and each shutter with how far open it is drawn. */
@@ -3152,8 +3160,10 @@ export class Stage {
     const close = Math.max(SHOW_W / 2 / (half * aspect), aspect > 0.8 ? (roomTop - roomBottom) / (1 - under) / 2 / half : 0);
     // Sitting ready, all of the room is shown over the bar that waits for him: on a phone that
     // is further back than he is followed from, and the camera walks there and back.
+    // A tower's room is played from far enough back for all of it; or, on a short screen, from as far back as leaves things big enough to hit.
+    const play = this.whole ? Math.min(close * WHOLE_BACK, Math.max(close, (roomTop - roomBottom) / (1 - under) / 2 / half)) : close;
     const below = this.surveyed === null || this.held !== null || this.holdAsk ? null : Math.min(0.34, this.surveyed / tall);
-    const far = below === null ? close : Math.max(close, (roomTop - roomBottom) / (1 - under - below) / 2 / half);
+    const far = below === null ? play : Math.max(play, (roomTop - roomBottom) / (1 - under - below) / 2 / half);
     this.back = this.snap || this.back === 0 ? far : this.back + (far - this.back) * Math.min(1, dt * 3.5);
     const distance = this.back;
     const seen = 2 * distance * half;
@@ -3165,7 +3175,7 @@ export class Stage {
     const ahead = game.phase === "ready" ? 0 : Math.min(2.5, Math.max(0, -game.egg.vy) / 6);
     const beside = game.egg.y - ahead - seen / 2 + hidden + 0.4 * (seen - hidden);
     let want = lowest >= highest ? (lowest + highest) / 2 : Math.min(highest, Math.max(lowest, beside));
-    if (below !== null && far > close) want = roomBottom + 2 * far * half * (0.5 - below);
+    if (below !== null && far > play) want = roomBottom + 2 * far * half * (0.5 - below);
     if (this.holdAsk) {
       // What is left of the screen above the card has to show `lowest` at its foot and, if it
       // can as well, `highest` at its head: where the two will not both fit, the head wins.
@@ -3258,6 +3268,13 @@ export class Stage {
         this.burst(event.x, event.y, m.hay, 12, 0.45, 3.5);
         this.burst(event.x, event.y, m.hayDark, 6, 0.28, 2.2);
         this.shake = Math.max(this.shake, 0.25);
+        break;
+      case "scorch":
+        // A bale in a frying pan: up in flame and smoke, and nothing left of it.
+        this.burst(event.x, event.y + 0.3, m.fire, 12, 0.42, 3.2);
+        this.burst(event.x, event.y + 0.5, m.dust, 10, 0.5, 2.2);
+        this.burst(event.x, event.y + 0.3, m.hayDark, 6, 0.24, 2.6);
+        this.shake = Math.max(this.shake, 0.2);
         break;
       case "burst":
         this.burst(event.x, event.y, m.hay, 14, 0.5, 4);

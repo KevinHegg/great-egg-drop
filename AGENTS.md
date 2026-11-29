@@ -590,11 +590,28 @@ them in passing; they are kept as they were on purpose.
   the movement of the egg is too slow ... let's speed it up a little bit." Do not change
   `LOW` to make a tower feel quicker: every room's answer is tuned to it. A faster clock
   shortens every window by the same share (the Toast Rack's first, 1.0 s, is 0.8 s played).
+  The hook is the exception: the Windy rooms carry `LevelDef.patience` of the same 1.25, so
+  that it is no quicker by the player's watch than it was. The user noticed when it was not:
+  "the hook comes down a lot faster now ... It's too fast."
+- **The hook is slow wherever he is waiting to be shot**: on a balloon, anywhere on a dart
+  gun's line, and on a bale that was lying in the room (8 s, `SEAT_IDLE`). The High Chair
+  first had him on such a bale with the kitchen's 4 s, which is what "too fast" was about.
+  A new place where the player has to stop and think needs to be one of these.
 - **The camera while he sits ready** shows the whole room above the bar (`Stage.survey`,
   fed every frame from `readyCover()` in `main.ts`), and walks in again when he is let go. A
   room on a phone is taller than the screen, so anything that has to be understood before the
   first throw must be seen then; do not go back to showing only the top of it. A held camera
   (the result card, an arrival) comes before the survey.
+- **In a tower the whole room stays on the screen while it is played** (`Stage.whole`, set
+  for any tower; up to `WHOLE_BACK` 1.4 times further back than he is followed from, which
+  is all of the room on any phone tried). The kitchen still follows him: its rooms are read
+  from the top down. The user, of the towers, twice: "the camera doesn't pan to the bottom
+  quickly enough" and "we don't get to see the bottom part until a lot of the action's
+  already taken place". Things are about a quarter smaller for it on a phone.
+- **A tower room's opening line is said while he waits**, over the bar (`#brief`), and not
+  once he is let go: as a toast it lay over the bottom of the room for three seconds, and
+  "the egg has already dropped to the bottom by the time it goes away". It is shown every
+  time, so keep it to one line that fits in two rows of a phone.
 - **The front card** is the way in to one house: its name, one line of how it is played, the
   buttons. The rest of how it is played is `src/guide.ts` (How to play), and the other houses
   are under Towers, folded. Do not put paragraphs or more doors back on it: the user called it
@@ -606,9 +623,17 @@ them in passing; they are kept as they were on purpose.
     at one. Do not make the second kind knock too: four rooms stand on a bale stopping his
     ride. A knock must be level or downward if he is sitting on the bale: upward throws him.
   - A bale he falls on from more than 2.5 m bursts (`BURST`), so a bale lying over a roost as
-    a lid stops nothing if he comes down on it from a height. The High Chair's roost is 1.6 m
-    under the line for that reason, and its nest box stops short of the top of a bale lying
-    in it (`nest.y1`), which is how the bale "blocks the way".
+    a lid stops nothing if he comes down on it from a height.
+  - A riding dart and a knocked bale both stop at the first solid on the line. The High
+    Chair's left-hand gun lies in a wooden stand for that: the dart that takes him down stops
+    at it, and so does a bale shot that way, which then lies jammed between the stand and
+    the cup (the gap is 1.4 m and a bale is 1.6). That jam is how the bale "blocks the way".
+    Keep the gap narrower than a bale if the stand or the cup is moved.
+  - A bale shot into a hung pan only bounced off it and lay on the floor: `PitDef.burns` is
+    what makes it burn. Give it to any pan a knocked bale is meant to end in.
+  - He does not sit still on a flat feather bed either: he rocks about on it. Give a bed he
+    is to wait on a fall and a mat, so that he wallows one way at a known speed, and say what
+    is at the end of it.
   - He does not stay on a bare bale: he lands on his blunt end and rolls off. The High
     Chair's chimney comes down to just over the bale and holds him there.
   - A bale lying in a room (`LevelDef.laid`) does not burst: without that, the balloon

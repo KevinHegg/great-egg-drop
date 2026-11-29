@@ -128,6 +128,7 @@ if (asked >= 1 && asked <= LEVELS.length && asked - 1 > saved.reached) {
   save();
 }
 const stage = new Stage($("stage"));
+stage.whole = tower !== null;
 const sound = new Sound();
 sound.muted = saved.muted;
 
@@ -331,10 +332,14 @@ function drawReady(): void {
   $("ready").hidden = !waiting;
   // A room with a mine in it says so while there is time to look: twice in a sitting, and then no more.
   const brief = $("brief");
-  const said = waiting ? ((run ? (tower && room === 0 ? TOWER_RUN_BRIEF : RUN_BRIEF[game!.level.key]) : undefined) ?? BRIEF[game!.level.key]) : undefined;
+  // A tower's room says its one line here, while he waits and there is time to read it: said once he is let go, it lay over
+  // the bottom of the room for as long as it took him to get there.
+  const words = waiting ? game!.level.words : undefined;
+  const said = waiting ? ((run ? (tower && room === 0 ? TOWER_RUN_BRIEF : RUN_BRIEF[game!.level.key]) : undefined) ?? BRIEF[game!.level.key] ?? (words ? (["", words.opening] as [string, string]) : undefined)) : undefined;
   const mine = waiting && game!.level.mines.length > 0 && (told.get("mine") ?? 0) < 2;
-  const warn = mine || (said !== undefined && (told.get(briefKey(game!)) ?? 0) < 4);
-  if (warn && brief.hidden) {
+  const warn = mine || (said !== undefined && (words !== undefined || (told.get(briefKey(game!)) ?? 0) < 4));
+  if (warn && (brief.hidden || brief.dataset.of !== game!.level.key)) {
+    brief.dataset.of = game!.level.key;
     const red = document.createElement("b");
     red.textContent = said ? said[0] : "The red plate with the pennant is a mine.";
     brief.replaceChildren(red, said ? said[1] : " A bale dropped on it sets it off: do that before he gets near it");
@@ -353,7 +358,7 @@ function briefKey(current: Game): string {
   const key = current.level.key;
   if (run && tower && room === 0) return `brief:run:${key}`;
   if (run && RUN_BRIEF[key]) return `brief:run:${RUN_BRIEF[key]![0]}:${key}`;
-  return BRIEF[key] ? `brief:${key}` : "mine";
+  return BRIEF[key] || current.level.words ? `brief:${key}` : "mine";
 }
 
 function toast(text: string, kind: "" | "hint" | "bad" = ""): void {
@@ -499,9 +504,8 @@ function begin(): void {
   }
   game.start();
   show("run");
-  // A room of a tower brings its own words with it.
-  const said = game.level.words;
-  const opening = OPENING[game.level.key] ?? (said ? ([`opening:${game.level.key}`, said.opening] as const) : undefined);
+  // A room of a tower has said its own words already, over the bar he waited on.
+  const opening = OPENING[game.level.key];
   if (opening) hint(opening[0], opening[1]);
 }
 
@@ -687,6 +691,9 @@ function narrate(event: GameEvent, current: Game): void {
     case "clout":
       sound.bale();
       sound.whoosh();
+      break;
+    case "scorch":
+      sound.sizzle();
       break;
     case "shot":
       sound.cannon();
